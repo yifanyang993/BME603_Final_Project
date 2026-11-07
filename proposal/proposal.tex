@@ -1,0 +1,105 @@
+\documentclass[11pt]{article}
+
+% =====================================================================
+% BME 603 Final Project Proposal (Fall 2026)
+% Requirements: https://bio-modeling-uw-madison-f26.github.io/assignments/project-proposal.html
+%   - Due: November 9, 2026
+%   - Team: 3--4 students, at least ONE graduate student
+%   - Must include:
+%       (1) a project title
+%       (2) each member's name, email address, and GitHub username
+%       (3) a 300-word project description
+%   - Submit via: https://go.wisc.edu/kb31l6
+%   - Scope tip from the course: "Keep the scope manageable by using a
+%     small dataset or a simple model."
+%
+% Word count of the description (body text only, excluding headings):
+%   texcount -sub=section proposal.tex
+%
+% Suggested ideas from the course page (choose, adapt, or propose your own):
+%   PageRank for drug target prioritization | Kinetic proofreading |
+%   Structure-guided directed evolution | Comparing protein search algorithms |
+%   Predicting sequence fitness | Sequence alignment with affine gap penalties |
+%   A small pangenome graph | Biological oscillations | Noise in gene expression
+% =====================================================================
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+% Red placeholder text: replace every \fillin{...} before submitting.
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\begin{document}
+
+% ---------------------------------------------------------------------
+% (1) Project title
+% ---------------------------------------------------------------------
+\begin{center}
+  {\large BME 603 Final Project Proposal}\\[0.6em]
+  {\LARGE\bfseries \fillin{Project Title}}\\[0.6em]
+  November 9, 2026
+\end{center}
+
+% ---------------------------------------------------------------------
+% (2) Team members: name, email, GitHub username
+%     "Level" is not required by the course; it is kept to show the team
+%     meets the "at least one graduate student" rule. Delete if unwanted.
+%     Delete the 4th row for a 3-person team.
+% ---------------------------------------------------------------------
+\section*{Team Members}
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+  \toprule
+  \textbf{Name} & \textbf{Email} & \textbf{GitHub Username} & \textbf{Level} \\
+  \midrule
+  Yifan Yang         & yifan.yang@wisc.edu & \fillin{github-id} & \fillin{Graduate} \\
+  \fillin{Member 2}  & \fillin{netid@wisc.edu} & \fillin{github-id} & \fillin{Graduate/Undergraduate} \\
+  \fillin{Member 3}  & \fillin{netid@wisc.edu} & \fillin{github-id} & \fillin{Graduate/Undergraduate} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+% ---------------------------------------------------------------------
+% (3) Project description: about 300 words in total
+%     Suggested word budget:
+%       Motivation and question      ~70 words
+%       Model and methods            ~100 words
+%       Data and parameters          ~50 words
+%       Experiments and outcomes     ~80 words
+%     The run-in headings are optional; merge into one paragraph if preferred.
+% ---------------------------------------------------------------------
+\section*{Project Description}
+
+\paragraph{Motivation and question.}
+\fillin{What biological problem are we studying, and why does it matter?
+State one specific, answerable question, e.g., ``How does the number of
+proofreading steps trade off speed against accuracy in molecular
+recognition?''}
+
+\paragraph{Model and methods.}
+\fillin{Which model or algorithm from the course will we implement (e.g., ODE
+system, stochastic simulation, personalized PageRank, dynamic-programming
+alignment, genetic algorithm, neural network)? What will we build ourselves,
+and what will we extend or modify beyond the course version? Which tools will
+we use (e.g., Python, NumPy, SciPy)?}
+
+\paragraph{Data and parameters.}
+\fillin{Which small dataset, network, or sequence set will we use, and where does
+it come from? Or, which parameter values will we take from the literature?}
+
+\paragraph{Experiments and expected outcomes.}
+\fillin{What will we vary, what will we compare against (a baseline or an
+alternative method), and which quantitative metrics will we report? What
+result do we expect, and what figures or deliverables will the final report
+and presentation include?}
+
+\end{document}
