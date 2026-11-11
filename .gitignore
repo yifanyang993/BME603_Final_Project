@@ -334,3 +334,4 @@ TSWLatexianTemp*
 proposal/*
 !proposal/*.tex
 !proposal/*.pdf
+.DS_Store
