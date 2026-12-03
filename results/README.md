@@ -1,10 +1,10 @@
 # Analysis outputs
 
-## 结果速读
+## Key results
 
-- 在治疗前的 2,638 个细胞中，主要分析比较了 17 个持续存活克隆和 365 个敏感克隆。按克隆采样细胞数分层后，12,536 个表达特征中有 12 个达到 BH q < 0.05。IL1RAPL1 在持续存活克隆中表达较高，HPS1 较低。[12 项差异结果](tables/fate_associated_features.tsv)
-- 在 100 个网络候选基因中，NPM1、PTGES3、PDZD8 在全部 32 种设置里都排进前十。参考设置采用三个药物靶点、重启概率 0.30，RPS24 是其前十名中唯一通过表达差异校正的基因。[候选排名](tables/candidate_summary.tsv)
-- POLA1 在参考排名中居第二，其 PPR 分数是连接数匹配随机起点中位数的 18.9 倍。将 HIPPIE 置信度门槛从 0.72 提至 0.73 后，POLA1 降至第 14 名。结果来自单一患者来源模型，因果作用和跨患者适用性仍待验证。[随机起点对照](tables/degree_matched_control.tsv) · [敏感性分析](tables/sensitivity_rankings.tsv)
+- Among 2,638 pretreatment cells, the primary analysis compared 17 persister clones with 365 sensitive clones. After stratifying clones by the number of cells sampled, 12 of 12,536 expression features reached BH q < 0.05. IL1RAPL1 was higher in persister clones and HPS1 was lower. [12 fate-associated features](tables/fate_associated_features.tsv)
+- Of the 100 network candidates, NPM1, PTGES3 and PDZD8 ranked in the top ten in all 32 settings. In the reference setting (the three drug targets as seeds, restart probability 0.30), RPS24 was the only top-ten gene that passed the expression FDR threshold (BH q < 0.05). [Candidate rankings](tables/candidate_summary.tsv)
+- POLA1 ranked second in the reference setting, and its PPR score was 18.9 times the median for degree-matched random seed sets. Raising the HIPPIE confidence cutoff from 0.72 to 0.73 dropped POLA1 to 14th. The results come from a single patient-derived model, so causal roles and generalization across patients remain to be tested. [Degree-matched seed control](tables/degree_matched_control.tsv) · [Sensitivity analysis](tables/sensitivity_rankings.tsv)
 
 ## Figures and tables
 
