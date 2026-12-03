@@ -1,0 +1,12 @@
+{
+  "hippie_raw_rows": 1118999,
+  "nodes": 17011,
+  "edges": 372606,
+  "low_cutoff_nodes": 19770,
+  "low_cutoff_edges": 1027292,
+  "tested": 12536,
+  "q05": 12,
+  "eligible": 10611,
+  "endpoint_mapped": 200,
+  "n_candidates": 100
+}

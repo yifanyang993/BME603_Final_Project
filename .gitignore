@@ -335,3 +335,8 @@ proposal/*
 !proposal/*.tex
 !proposal/*.pdf
 .DS_Store
+
+# The four public inputs total 1.10 GB. src/download.py restores them by checksum (see README).
+data/raw/
+__pycache__/
+.venv/
