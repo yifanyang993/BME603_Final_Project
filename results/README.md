@@ -8,12 +8,13 @@
 
 ## Figures and tables
 
-The three figures under `figures/` are 320-dpi PNGs. Figure 1 shows sampling depth and clone expression. Figure 2 shows rank variation by seed and across all settings. Figure 3 compares model perturbations and the association of weighted degree with PPR.
+The three figures under `figures/` are 320-dpi PNGs. Figure 1 shows pretreatment expression, one-cell-per-clone resampling, clone-size composition and quality metrics. Figure 2 shows rank variation by seed and across all settings. Figure 3 compares model perturbations and the association of weighted degree with PPR.
 
 | Table in `tables/` | Contents |
 |---|---|
 | clone_expression_screen.tsv | All detected features, ranked by absolute stratified Z. `p_value` is the two-sided within-size permutation P value, and `q_bh` is adjusted over all tested features. `delta` is the weighted mean of within-stratum differences in log-normalized expression (persister minus sensitive). The two marginal group means are unstratified. `rank_biserial` is the weighted within-stratum effect on a −1 to 1 scale. `all_clone_*` describes the unstratified comparison including unequal-range clones. |
 | fate_associated_features.tsv | All primary expression features with BH q < 0.05, including features absent from the protein network. |
+| pretreatment_figure_data.tsv | For each significant feature, the fraction of primary clones with detectable expression in each fate and the 2.5th and 97.5th percentiles of the expression difference across 100 single-cell-per-clone draws. A clone has detectable expression if any of its sampled cells has a positive count for that feature. |
 | expression_mapping.tsv | All tested features with HGNC mapping, main graph eligibility, endpoint-list membership and candidate inclusion. Empty symbols have no recognized current symbol, unique former symbol or unique Ensembl mapping. |
 | candidate_summary.tsv | Every candidate, sorted by the reference PPR rank. `expression_rank` is among eligible genes. `one_cell_same_sign_fraction` is the fraction of 100 one-cell-per-clone draws agreeing with the full stratified expression direction. `top10_of_32`, best and worst rank measure robustness across the full grid. |
 | all_network_rankings.tsv | 100 genes × 4 seed sets × 4 restart probabilities × 2 methods. PPR is stationary mass over the full graph. First-hit probabilities sum to 1 over candidates. Rank 1 indicates the largest score. |

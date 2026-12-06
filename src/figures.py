@@ -6,11 +6,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import ticker
 from matplotlib.colors import Normalize
+from matplotlib.patches import Patch
 from scipy.stats import spearmanr
-from expression import DATA, TAB, FIG
+from expression import DATA, DISCOVERY_Q, TAB, FIG
 
 BLUE, ORANGE, GRAY = "#17658A", "#BA581E", "#56636B"
 WIDTH = 6.65
+FATES = ("Sensitive", "Persister")
+SET2 = ("#66c2a5", "#fc8d62")
+DE_BLUE, DE_RED = "#1f77b4", "#d62728"
 
 
 def tab(name):
@@ -27,36 +31,183 @@ def title(ax, text):
     ax.set_title(text, loc="left", pad=7, fontsize=10, fontweight="bold")
 
 
+def expression_volcano(ax, screen):
+    evidence = -np.log10(screen.q_bh)
+    significant = screen.q_bh.lt(DISCOVERY_Q)
+    ax.scatter(screen.loc[~significant, "delta"], evidence.loc[~significant],
+               s=6, color="#c8c8c8", alpha=.6, linewidths=0)
+    ax.axhline(-np.log10(DISCOVERY_Q), color="grey", ls="--", lw=.8)
+    ax.axvline(0, color="grey", ls="--", lw=.7)
+    styles = {
+        -1: ("Lower in persister", DE_BLUE, (7, 8), "left"),
+        1: ("Higher in persister", DE_RED, (-7, 8), "right"),
+        0: ("Zero mean difference", "#777777", (7, 8), "left"),
+    }
+    discoveries = screen.loc[significant]
+    for direction, group in discoveries.groupby(np.sign(discoveries.delta), sort=True):
+        label, color, offset, align = styles[direction]
+        ax.scatter(group.delta, evidence.loc[group.index], color=color, s=21,
+                   linewidths=0, label=f"{label} ({len(group)})")
+        index = group.stratified_z.abs().idxmax()
+        ax.annotate(
+            group.at[index, "feature"], (group.at[index, "delta"], evidence.at[index]),
+            xytext=offset, textcoords="offset points", ha=align, va="bottom",
+            arrowprops={"arrowstyle": "-", "color": color, "lw": .6, "shrinkB": 3},
+            color=color, fontsize=9, fontstyle="italic",
+        )
+    ax.set(xlabel="Stratified mean difference (persister − sensitive)",
+           ylabel=r"$-\log_{10}$(BH q)")
+    ax.set_ylim(bottom=0, top=max(1.65, evidence.max() * 1.20))
+    if significant.any():
+        ax.legend(loc="upper center", ncols=2, fontsize=8)
+
+
+def clone_heatmap(fig, ax, expression, clones):
+    centered = expression.sub(expression.mean(axis=1), axis=0)
+    sd = expression.std(axis=1, ddof=0)
+    standardized = centered.div(sd.where(sd > 0), axis=0).fillna(0)
+    labels = []
+    for i, fate in enumerate(FATES):
+        ids = clones.loc[clones.fate.eq(fate)].sort_values(["cells", "clone"]).clone
+        image = ax.imshow(standardized.loc[:, ids], aspect="auto", interpolation="nearest",
+                          cmap="RdBu_r", vmin=-2, vmax=2,
+                          extent=(i, i + 1, len(expression) - .5, -.5))
+        labels.append(f"{fate} ({len(ids)} clones)")
+    ax.axvline(1, color="white", lw=1.8)
+    ax.grid(False)
+    ax.set(xlim=(0, 2), xticks=[.5, 1.5], xticklabels=labels,
+           yticks=np.arange(len(expression)), yticklabels=expression.index)
+    fig.colorbar(image, ax=ax, pad=.025, label="Within-feature z score",
+                 ticks=[-2, -1, 0, 1, 2], extend="both")
+
+
+def expression_dotplot(fig, ax, discoveries):
+    groups = [fate.lower() for fate in FATES]
+    mean = discoveries[[f"{group}_mean" for group in groups]].to_numpy()
+    fraction = discoveries[[f"{group}_detected_clone_fraction" for group in groups]].to_numpy()
+    y, x = np.indices(mean.shape)
+    area = 175
+    dots = ax.scatter(x.ravel(), y.ravel(), c=mean.ravel(), s=area * fraction.ravel(),
+                      cmap="Reds", vmin=0, edgecolors="#a5a5a5", linewidths=.55, zorder=3)
+    ax.set(xlim=(-.42, 1.42), ylim=(len(discoveries) - .5, -.5),
+           xticks=[0, 1], xticklabels=FATES, yticks=np.arange(len(discoveries)),
+           yticklabels=discoveries.feature)
+    fig.colorbar(dots, ax=ax, pad=.025, label="Mean expression")
+    sizes = (.25, .50, 1.)
+    keys = [ax.scatter([], [], s=area * f, color="#e3e3e3", edgecolors="#a5a5a5",
+                       linewidths=.55, label=f"{f:.0%}") for f in sizes]
+    ax.legend(handles=keys, title="Clones with detectable expression", ncols=3,
+              loc="upper center", bbox_to_anchor=(.5, -.10), fontsize=8, title_fontsize=8)
+
+
+def violin_points(ax, values, position, color, width, rng):
+    if len(values) > 1 and np.ptp(values) > 0:
+        violin = ax.violinplot(values, positions=[position], widths=width, showextrema=False)
+        violin["bodies"][0].set(facecolor=color, edgecolor="#494949", alpha=.78, linewidth=.75)
+    jitter = rng.uniform(-width / 5, width / 5, len(values))
+    ax.scatter(position + jitter, values, color="black", s=4, alpha=.25, linewidths=0, zorder=3)
+    ax.hlines(np.median(values), position - width / 5, position + width / 5,
+              color="#292929", lw=1.4, zorder=4)
+
+
+def example_violins(ax, screen, expression, clones, rng):
+    nonzero = screen.loc[screen.delta.ne(0)]
+    examples = nonzero.groupby(np.sign(nonzero.delta), sort=False).head(1).feature
+    if examples.empty:
+        examples = screen.feature.head(1)
+    for i, feature in enumerate(examples):
+        for offset, fate, color in zip((-.20, .20), FATES, SET2):
+            ids = clones.loc[clones.fate.eq(fate), "clone"]
+            violin_points(ax, expression.loc[feature, ids].to_numpy(), i + offset, color, .37, rng)
+    ax.set(xlim=(-.55, len(examples) - .45), xticks=np.arange(len(examples)), xticklabels=examples,
+           ylabel="Mean log-normalized expression")
+    ax.set_ylim(bottom=0)
+    ax.legend(handles=[Patch(facecolor=color, label=fate) for fate, color in zip(FATES, SET2)],
+              loc="upper right", fontsize=8)
+
+
+def resampled_effects(ax, discoveries):
+    y = np.arange(len(discoveries))
+    colors = np.select([discoveries.delta.lt(0), discoveries.delta.gt(0)],
+                       [DE_BLUE, DE_RED], default="#777777")
+    ax.axvline(0, color="grey", linestyle="--", lw=.8)
+    ax.hlines(y, discoveries.one_cell_delta_q025, discoveries.one_cell_delta_q975,
+              color=colors, alpha=.65, lw=2.4)
+    ax.scatter(discoveries.delta, y, color=colors, s=21, zorder=3)
+    ax.set(ylim=(len(discoveries) - .5, -.5), yticks=y, yticklabels=discoveries.feature,
+           xlabel="Stratified mean difference")
+
+
+def sampling_balance(ax, clones):
+    bins = ["2-4", "5-16", "17+", "Outside"]
+    size = clones.size_bin.where(clones.in_primary, "Outside")
+    proportions = pd.crosstab(clones.fate, size, normalize="index").reindex(
+        index=FATES, columns=bins, fill_value=0)
+    base = np.zeros(len(FATES))
+    for name, label, color in zip(bins, ("2–4", "5–16", "17+", "Outside range"),
+                                  ("#1f77b4", "#ff7f0e", "#2ca02c", "#c7c7c7")):
+        ax.bar(FATES, proportions[name], bottom=base, color=color, label=label, width=.65)
+        base += proportions[name]
+    ax.set(ylim=(0, 1), ylabel="Fraction of clones")
+    ax.legend(ncols=2, fontsize=7.5, loc="upper center", bbox_to_anchor=(.5, -.12))
+
+
+def clone_qc_violin(ax, clones, column, ylabel, rng):
+    for i, (fate, color) in enumerate(zip(FATES, SET2)):
+        values = clones.loc[clones.fate.eq(fate), column].to_numpy()
+        violin_points(ax, values, i, color, .68, rng)
+    ax.set(xlim=(-.6, 1.6), xticks=[0, 1], xticklabels=FATES, ylabel=ylabel)
+    ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,g}"))
+
+
 def sampling():
-    g = pd.read_csv(DATA / "day0_clones.tsv", sep="\t")
-    de = tab("clone_expression_screen")
-    focal = de.iloc[0].feature
-    ex = pd.read_csv(DATA / "clone_mean_log_expression.tsv.gz", sep="\t", index_col=0)
-    fig, (a,b) = plt.subplots(1,2, figsize=(WIDTH, 2.58), layout="constrained",
-                              gridspec_kw={"width_ratios":[1.1,1]})
-    title(a, "A   Cells sampled per clone")
-    kept = g.loc[g.in_primary, "cells"]
-    a.axvspan(kept.min(), kept.max(), color="#E9EFF1", zorder=0)
-    for fate, color, ls in [("Persister", ORANGE, "-"), ("Sensitive", BLUE, "--")]:
-        x,count = np.unique(g.loc[g.fate==fate, "cells"], return_counts=True)
-        a.step(np.r_[x[0],x],np.r_[0,np.cumsum(count)/sum(count)],where="post",
-               label=f"{fate}  (n = {sum(count)})", color=color,ls=ls,lw=1.7)
-    a.set(xscale="log", xlabel="Day-0 cells per clone", ylabel="Cumulative fraction of clones",
-          ylim=(-.025,1.035),xlim=(.86,210),xticks=[1,2,4,16,64,177])
-    a.xaxis.set_major_formatter(ticker.ScalarFormatter())
-    a.xaxis.set_minor_locator(ticker.NullLocator())
-    a.legend(loc="lower right", fontsize=7.5)
-    title(b, f"B   {focal} at day 0")
-    rng=np.random.default_rng(1)
-    for i,(fate,color) in enumerate([("Sensitive",BLUE),("Persister",ORANGE)]):
-        subset=g[g.in_primary & g.fate.eq(fate)]
-        vals=ex.loc[focal,subset.clone].to_numpy(dtype=float)
-        b.scatter(i+rng.uniform(-.22,.22,len(vals)),vals,color=color,s=10,
-                  alpha=.48 if i==0 else .85,linewidth=0,rasterized=True)
-        b.plot([i-.24,i+.24], [np.median(vals)]*2, color="black",lw=1.7)
-    b.set(xticks=[0,1],xticklabels=["Sensitive\n(n = 365)","Persister\n(n = 17)"],
-          xlim=(-.55,1.55), ylabel="Mean log-normalized expression")
-    write(fig,"figure1_clone_expression")
+    clones = pd.read_csv(DATA / "day0_clones.tsv", sep="\t")
+    primary = clones.loc[clones.in_primary]
+    screen = tab("clone_expression_screen")
+    discoveries = screen.loc[screen.q_bh.lt(DISCOVERY_Q)].join(
+        tab("pretreatment_figure_data").set_index("feature"), on="feature", validate="one_to_one")
+    expression = pd.read_csv(DATA / "clone_mean_log_expression.tsv.gz", sep="\t", index_col=0)
+    rng = np.random.default_rng(603)
+    with plt.rc_context({
+        "font.size": 10, "axes.labelcolor": "black", "axes.edgecolor": "#888888",
+        "axes.linewidth": .7, "xtick.color": "#333333", "ytick.color": "#333333",
+        "axes.grid": True, "axes.grid.axis": "y", "grid.color": "#dddddd", "grid.linewidth": .6,
+        "axes.axisbelow": True, "figure.constrained_layout.w_pad": .10,
+        "figure.constrained_layout.h_pad": .09,
+    }):
+        fig = plt.figure(figsize=(15.5, 11.2), layout="constrained")
+        rows = fig.add_gridspec(3, 1, height_ratios=[1.16, 1.2, 1])
+        top = rows[0].subgridspec(1, 2, width_ratios=[1, 1.10])
+        middle = rows[1].subgridspec(1, 3, width_ratios=[1, .90, 1.10])
+        bottom = rows[2].subgridspec(1, 4)
+        panels = [fig.add_subplot(slot) for row in (top, middle, bottom) for slot in row]
+        labels = (
+            "Differential expression", "Significant genes across clones",
+            "Expression and detection", "Examples in each direction", "One cell per clone",
+            "Clone-size composition", "Library size", "Detected RNA features", "Mitochondrial QC",
+        )
+        for letter, ax, label in zip("ABCDEFGHI", panels, labels):
+            ax.set_title(f"{letter}  {label}", loc="left", fontsize=11, pad=8)
+
+        expression_volcano(panels[0], screen)
+        example_violins(panels[3], screen, expression, primary, rng)
+        sampling_balance(panels[5], clones)
+        metrics = (("median_umi", "Median UMIs per cell"),
+                   ("median_detected_features", "Median features per cell"),
+                   ("median_pct_mito", "Median mitochondrial UMIs (%)"))
+        for ax, (column, ylabel) in zip(panels[6:], metrics):
+            clone_qc_violin(ax, primary, column, ylabel, rng)
+
+        if discoveries.empty:
+            for ax in (panels[1], panels[2], panels[4]):
+                ax.text(.5, .5, "No features passed BH q < 0.05", transform=ax.transAxes,
+                        ha="center", va="center")
+                ax.set_axis_off()
+        else:
+            clone_heatmap(fig, panels[1], expression.loc[discoveries.feature, primary.clone], primary)
+            expression_dotplot(fig, panels[2], discoveries)
+            resampled_effects(panels[4], discoveries)
+        write(fig, "figure1_clone_expression")
 
 
 def ranking():
