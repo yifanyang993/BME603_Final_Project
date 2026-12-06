@@ -4,6 +4,8 @@ Yifan Yang, Yuqing Lu, and Dominique Gooden
 University of Wisconsin–Madison · BME 603 Final Project · Fall 2026
 
 ## Introduction
+Melanoma is a skin cancer arising from melanocytes, cells that give skin its pigmentation. While 5 year prognoses are often favorable, melanoma recurrences may occur and are more likely for advanced cases.
+ 
 
 When a melanoma recurs after BRAF and MEK inhibition, a gene that is abundant in the surviving tumor could have been active before treatment or could have changed during therapy. Lineage tracing helps separate these possibilities. Li and colleagues tagged melanoma cells with heritable barcodes and followed their descendants during treatment with dabrafenib and trametinib. Cells sampled before treatment could therefore be grouped by what later happened to their clone. We used those measurements to ask whether the clones that persisted already differed in expression from the clones that declined. [Li et al., 2026](https://doi.org/10.1186/s12943-026-02622-9)
 
