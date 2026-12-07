@@ -9,6 +9,7 @@ from matplotlib.colors import Normalize
 from matplotlib.patches import Patch
 from scipy.stats import spearmanr
 from expression import DATA, DISCOVERY_Q, TAB, FIG
+from genetrank_figures import model_figures
 
 BLUE, ORANGE, GRAY = "#17658A", "#BA581E", "#56636B"
 WIDTH = 6.65
@@ -279,3 +280,4 @@ if __name__ == "__main__":
     sampling()
     ranking()
     stability()
+    model_figures()

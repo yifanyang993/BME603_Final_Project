@@ -10,6 +10,7 @@ export VECLIB_MAXIMUM_THREADS="${VECLIB_MAXIMUM_THREADS:-4}"
 Rscript src/extract_counts.R
 "$PYTHON_BIN" src/expression.py
 "$PYTHON_BIN" src/network.py
+"$PYTHON_BIN" src/genetrank.py
 "$PYTHON_BIN" src/seed_control.py
 "$PYTHON_BIN" src/figures.py
 "$PYTHON_BIN" src/verify_results.py

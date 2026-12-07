@@ -25,6 +25,16 @@ def main():
     sample = clones[clones.in_primary].groupby("fate").cells.agg(["count", "sum"])
 
     sensitivity = read_table("network_sensitivity").set_index(["variant", "method"])
+    pool_report = read_table("candidate_pool_stability").set_index(["method", "candidate_pool"])
+    genetrank = read_table("genetrank_candidate_summary").set_index("gene")
+    gt_top = genetrank.nsmallest(10, "genetrank_rank")
+    sweep = read_table("genetrank_saturation").query(
+        "method == 'Genetrank' and tau == 3 and direction == 'decreasing'"
+    ).set_index(["k", "restart"])
+    stress = read_table("genetrank_edge_stress")
+    cutoffs = stress.loc[stress.experiment.str.endswith("_shared")].pivot(
+        index="gene", columns="experiment", values="rank")
+    removed = stress.loc[stress.gene.eq(stress.removed_gene)].set_index("gene")
     by_rule = pairs[(pairs.seed_a == pairs.seed_b) & (pairs.restart_a == pairs.restart_b)]
     by_seed = pairs[(pairs.method_a == pairs.method_b) & (pairs.restart_a == pairs.restart_b)]
     by_restart = pairs[(pairs.method_a == pairs.method_b) & (pairs.seed_a == pairs.seed_b)]
@@ -47,6 +57,24 @@ def main():
         rule_min=by_rule.spearman.min(), rule_max=by_rule.spearman.max(),
         identical=by_rule.shared_top10.eq(10).sum(), paired=len(by_rule),
         pool_rho=sensitivity.at[("pool_200", "First hit"), "spearman"],
+        pool_gt_50=pool_report.at[("Genetrank", 50), "top10_overlap"],
+        pool_gt_200=pool_report.at[("Genetrank", 200), "top10_overlap"],
+        pool_ppr_50=pool_report.at[("PPR", 50), "top10_overlap"],
+        pool_ppr_200=pool_report.at[("PPR", 200), "top10_overlap"],
+        pool_hit_50=pool_report.at[("First hit", 50), "top10_overlap"],
+        pool_hit_200=pool_report.at[("First hit", 200), "top10_overlap"],
+        gt_top3=", ".join(gt_top.index[:3]),
+        gt_q_hits=int(gt_top.q_bh.lt(.05).sum()),
+        gt_rps24=genetrank.at["RPS24", "genetrank_rank"],
+        sat_10_at_03=sweep.at[(10, .3), "unique_genes"],
+        sat_10_at_0=sweep.at[(10, 0.), "unique_genes"],
+        sat_50_at_0=sweep.at[(50, 0.), "unique_genes"],
+        gt_shared=len(cutoffs), gt_cutoff_rho=cutoffs.corr(method="spearman").iloc[0, 1],
+        gt_pola=genetrank.at["POLA1", "genetrank_rank"], gt_pola_removed=removed.at["POLA1", "rank"],
+        gt_tor=genetrank.at["TOR1AIP1", "genetrank_rank"], gt_tor_removed=removed.at["TOR1AIP1", "rank"],
+        endpoint_in_pool=genetrank.endpoint_marker.sum(),
+        gt_endpoint_top10=gt_top.endpoint_marker.sum(),
+        de_endpoint_top10=genetrank.nsmallest(10, "expression_rank").endpoint_marker.sum(),
         seed_overlap=by_seed.shared_top10.min(), restart_overlap=by_restart.shared_top10.min(),
         stable_genes=", ".join(stable[:-1]) + ", and " + stable[-1],
         npm_ratio=controls.at["NPM1", "target_over_matched_median"],
