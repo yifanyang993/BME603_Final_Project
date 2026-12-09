@@ -335,6 +335,14 @@ TSWLatexianTemp*
 # Project proposal, kept locally, not shared through git.
 proposal/
 
+# manuscript/: share only the generated team draft; local Methods files stay out.
+manuscript/*
+!manuscript/melanoma_random_walks.md
+
+# Word lock files, and the empty alt-text list llncs writes on every build.
+~$*
+DescriptionTexts.txt
+
 # The four public inputs total 1.10 GB. src/download.py restores them by checksum (see README).
 data/raw/
 __pycache__/
