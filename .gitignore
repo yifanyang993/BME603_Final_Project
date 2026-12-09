@@ -330,13 +330,18 @@ TSWLatexianTemp*
 # Uncomment the next line to have this generated file ignored.
 #*Notes.bib
 
-## proposal/: only track .tex and .pdf files
-proposal/*
-!proposal/*.tex
-!proposal/*.pdf
 .DS_Store
+
+# Project proposal, kept locally, not shared through git.
+proposal/
 
 # The four public inputs total 1.10 GB. src/download.py restores them by checksum (see README).
 data/raw/
 __pycache__/
 .venv/
+
+# Local presentation slides, not shared through git.
+slides/
+
+# Local LaTeX template (Springer LNCS), not shared through git.
+latex/
