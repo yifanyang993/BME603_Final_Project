@@ -1,0 +1,267 @@
+% BME 603 Final Project (Fall 2026): project report.
+% Layout follows the Springer LNCS sample paper (latex/samplepaper.tex,
+% llncs v2.25); llncs.cls is copied here so the report builds on its own.
+% Build with:  latexmk -pdf report.tex
+%
+% No [runningheads]: pages carry no author/title header. \pagestyle{plain}
+% below keeps a page number at the bottom.
+\documentclass{llncs}
+%
+\usepackage[T1]{fontenc}
+% T1 fonts will be used to generate the final print and online PDFs,
+% so please use T1 fonts in your manuscript whenever possible.
+% Other font encondings may result in incorrect characters.
+%
+\usepackage{amsmath}        % load before newtxmath; newtxmath supplies the AMS symbols
+\usepackage{newtxtext}       %
+\usepackage[varvw]{newtxmath}       % selects Times Roman as basic font
+
+\usepackage{graphicx}
+% Used for displaying a sample figure. If possible, figure files should
+% be included in EPS format.
+%
+% If you use the hyperref package, please uncomment the following two lines
+% to display URLs in blue roman font according to Springer's eBook style:
+\usepackage[colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue]{hyperref}
+\usepackage{color}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+\newcommand{\qval}{\textit{q}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\pagestyle{plain}
+%
+\begin{document}
+%
+\title{Prioritizing Pretreatment Melanoma Genes with Personalized PageRank}
+%
+%\titlerunning{Abbreviated paper title}
+% If the paper title is too long for the running head, you can set
+% an abbreviated paper title here
+%
+\author{Dominique Gooden \and Yifan Yang \and Yuqing Lu}
+%
+\authorrunning{Y. Yang et al.}
+% First names are abbreviated in the running head.
+% If there are more than two authors, 'et al.' is used.
+%
+\institute{University of Wisconsin--Madison, Madison, WI, USA\\
+\email{\{degooden,yifan.yang,ylu537\}@wisc.edu}}
+%
+\maketitle              % typeset the header of the contribution
+%
+\begin{abstract}
+% TODO: 150--250 words.
+
+%\keywords{First keyword  \and Second keyword \and Another keyword.}
+\end{abstract}
+%
+%
+%
+\section{Introduction}
+\label{sec:intro}
+
+% TODO
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Data}
+
+We analyzed the processed day-0 single-cell RNA sequencing object of the WM4237-1 patient-derived melanoma xenograft (GEO GSM9044664) from Li et al.~\cite{li2026clonal}.
+Three tumors were pooled and sequenced before treatment with dabrafenib and trametinib.
+Each cell carries a heritable lineage barcode, which defines its clone, and the authors' fate label (persister, sensitive or multi-fate), which records how the clone responded to treatment.
+We retained cells labeled persister or sensitive with a positive UMI count, giving 3,065 cells in 396 clones (31 persister and 365 sensitive), and set aside the 990 multi-fate cells.
+All cells sharing a barcode had the same label.
+Protein interactions were taken from HIPPIE v2.4~\cite{alanis2017hippie}, and gene identifiers were resolved with the HGNC complete set released on 2026-10-06.
+
+\subsection{Clone-level expression screen}
+
+\subsubsection{Build clone expression profiles.}
+
+Cells from the same clone share ancestry and are not independent observations, so we used the clone as the unit of analysis.
+For cell $c$ with UMI count $u_{gc}$ for feature $g$ and total UMI count $U_c$, and for clone $k$ with $n_k$ sampled cells, we computed the log-normalized expression $x_{gc}$, which is comparable across cells sequenced to different depths, and its clone average $\bar{x}_{gk}$:
+\begin{equation}
+  x_{gc} = \log\!\left(1 + 10^{4}\,\frac{u_{gc}}{U_c}\right),
+  \qquad
+  \bar{x}_{gk} = \frac{1}{n_k}\sum_{c \in k} x_{gc}.
+  \label{eq:profile}
+\end{equation}
+The primary analysis included the clones with 2--87 sampled cells, the size range shared by both fates: 17 persister clones (314 cells) and 365 sensitive clones (2,324 cells).
+We grouped these clones into three size strata, small (2--4 cells), medium (5--16 cells) and large (17--87 cells).
+We tested the 12,536 features detected in at least 10\% of these cells.
+
+\subsubsection{Test expression differences between persister and sensitive clones.}
+
+We compared the two fates with a size-stratified Wilcoxon rank-sum test~\cite{vanelteren1960}.
+For each feature, clones were ranked by $\bar{x}_{gk}$ separately within each stratum, and the rank sums of persister clones were combined across strata into one standardized score, $Z_g$ (see Appendix~\ref{app:zscore}).
+A positive $Z_g$ indicates higher expression in persister clones.
+We obtained two-sided p-values from a permutation test with 999,999 permutations that shuffled fate labels only within strata.
+We controlled the false discovery rate across features with the Benjamini--Hochberg procedure~\cite{benjamini1995} and selected discoveries at $\qval < 0.05$.
+As the effect size $\Delta_g$, we took the difference in mean $\bar{x}_{gk}$ (persister minus sensitive) within each stratum and averaged it across strata, giving more weight to strata with more, and more balanced, clones (see Appendix~\ref{app:delta}).
+To check whether unequal sampling depth drove these differences, we recomputed $\Delta_g$ in 100 draws that replaced $\bar{x}_{gk}$ with $x_{gc}$ of one randomly chosen cell per clone.
+
+\subsection{Rank candidate genes by protein--protein interaction network}
+\label{sec:network}
+
+\subsubsection{Build the network and select candidate genes.}
+
+We built an undirected protein--protein interaction (PPI) graph from HIPPIE, labeling proteins by their HGNC symbols, removing self-interactions and keeping the highest confidence for each protein pair.
+The primary network retained interactions with confidence of at least 0.72, the upper quartile of HIPPIE v2.4 scores, and used the largest connected component (17,011 proteins and 372,606 edges).
+Expression features were matched to a current approved symbol, or otherwise to a unique previous symbol or Ensembl ID.
+Ambiguous names were left unmapped.
+To prevent the first-hit walk (Section~\ref{sec:network}) from stopping at its own starting point, we excluded the seed genes, the proteins from which the walks start (BRAF, MAP2K1, MAP2K2, RAF1, MAPK1 and MAPK3), leaving 10,611 tested genes in the network.
+We selected the 100 with the largest $|Z_g|$ as the candidate set $C$, so that genes higher or lower in persister clones could both enter.
+The candidates include 11 of the 12 discoveries.
+The other 89 had $\qval \ge 0.05$, so the shortlist is an exploratory, fixed-size screen.
+
+\subsubsection{Rank candidates with two random walks.}
+
+We ranked the candidates with two random walks that start from the drug targets and differ in how they credit the candidates they reach.
+With $w_{ij}$ the confidence of the interaction between proteins $i$ and $j$, a walker moves from $j$ to $i$ with probability
+\begin{equation}
+  P_{ij} = \frac{w_{ij}}{d_j},
+  \qquad
+  d_j = \sum_i w_{ij}.
+  \label{eq:transition}
+\end{equation}
+Let $\vect{s}$ be the uniform distribution over a seed set $S$.
+At each step the walker returns to a seed drawn from $\vect{s}$ with probability $r$ and otherwise moves according to $P$.
+
+\paragraph{Personalized PageRank.}
+The personalized PageRank (PPR) vector $\boldsymbol{\pi}$ gives the long-run fraction of time the walker spends at each protein and solves
+\begin{equation}
+  \boldsymbol{\pi} = r\,\vect{s} + (1 - r)\,P\,\boldsymbol{\pi}.
+  \label{eq:ppr}
+\end{equation}
+Candidates are ranked by $\pi_i$.
+Because walkers pass through candidates freely, a candidate on the route to another can accumulate mass from walks that continue elsewhere.
+
+\paragraph{First-hit walk.}
+Following the absorbing-state approach of Genetrank~\cite{queiroz2022genetrank}, the first-hit walk uses the same transitions and restarts but stops at the first candidate it enters.
+Let $T$ denote the non-candidate nodes.
+The expected visits to $T$ between restarts, $\vect{y}$, and the probability $h_i$ of entering candidate $i$ before the next restart satisfy
+\begin{equation}
+  \vect{y} = \vect{s}_T + (1 - r)\,P_{TT}\,\vect{y},
+  \qquad
+  h_i = (1 - r)\sum_{j \in T} P_{ij}\, y_j.
+  \label{eq:firsthit}
+\end{equation}
+Because every restart begins from the same distribution, the probability that $i$ is the first candidate reached is $h_i / \sum_{\ell \in C} h_\ell$.
+A walk that passes through candidate A on its way to candidate B therefore credits only A.
+Genetrank combines walks in both directions and compares them with a zero-restart baseline.
+We instead scored only the forward walk from the drug targets.
+
+Both walks were solved by fixed-point iteration until the $L_1$ change fell below $10^{-12}$, and the solvers were checked against direct linear solutions on a small test graph.
+
+\subsection{Robustness and seed specificity}
+
+We crossed the two walk rules with four restart probabilities ($r = 0.10$, $0.30$, $0.50$ and $0.70$) and four seed sets: BRAF alone; MAP2K1 and MAP2K2 (MEK); the three drug targets; and the targets plus RAF1, MAPK1 and MAPK3 (MAPK core).
+The reference used the three targets with $r = 0.30$.
+For all 496 pairs of the resulting 32 rankings, we computed the Spearman correlation and the number of shared top-ten genes.
+At the reference setting, we also varied the confidence cutoff (0.63 or 0.73) and the candidate pool (50 or 200 genes) one at a time, comparing ranks over the candidates shared with the reference.
+
+Highly connected proteins receive high PPR scores from almost any starting point.
+To test whether a candidate's score was specific to the drug targets, we compared its reference score $\pi_i^{\mathrm{obs}}$ with scores from 9999 random seed triplets.
+Each triplet member was drawn from the 100 non-candidate, non-seed proteins whose degree was closest to that of the target it replaced.
+We used the reversibility of random walks on undirected graphs, $\pi_i(\text{seed } j) = \pi_j(\text{seed } i)\, d_i / d_j$, to obtain all triplet scores from one walk per candidate.
+The one-sided empirical p-value was
+\begin{equation}
+  p_i = \frac{1 + \#\{j : \pi_i^{(j)} \ge \pi_i^{\mathrm{obs}}\}}{9{,}999 + 1},
+  \label{eq:seedp}
+\end{equation}
+and was adjusted across the 100 candidates with the Benjamini--Hochberg procedure.
+
+\section{Results}
+\label{sec:results}
+
+% TODO
+
+%\begin{credits}
+%\subsubsection{\ackname} A bold run-in heading in small font size at the end of the paper is
+%used for general acknowledgments, for example: This study was funded
+%by X (grant number Y).
+%
+%\subsubsection{\discintname}
+%The authors have no competing interests to declare that are relevant to the content of this article.
+%\end{credits}
+%
+% ---- Bibliography ----
+%
+% BibTeX users should specify bibliography style 'splncs04'.
+% References will then be sorted and formatted in the correct style.
+%
+% \bibliographystyle{splncs04}
+% \bibliography{mybibliography}
+%
+\newpage
+\begin{thebibliography}{8}
+\bibitem{li2026clonal}
+Li, H., et al.: Clonal dynamics shaped by diverse drug-tolerant persister states in melanoma resistance.
+Molecular Cancer \textbf{25}, 127 (2026). \doi{10.1186/s12943-026-02622-9}
+
+\bibitem{alanis2017hippie}
+Alanis-Lobato, G., Andrade-Navarro, M.A., Schaefer, M.H.: HIPPIE v2.0: enhancing meaningfulness and reliability of protein--protein interaction networks.
+Nucleic Acids Research \textbf{45}, D408--D414 (2017). \doi{10.1093/nar/gkw985}
+
+\bibitem{vanelteren1960}
+van Elteren, P.H.: On the combination of independent two-sample tests of Wilcoxon.
+Bulletin of the International Statistical Institute \textbf{37}, 351--361 (1960)
+
+\bibitem{benjamini1995}
+Benjamini, Y., Hochberg, Y.: Controlling the false discovery rate: a practical and powerful approach to multiple testing.
+Journal of the Royal Statistical Society: Series B \textbf{57}, 289--300 (1995). \doi{10.1111/j.2517-6161.1995.tb02031.x}
+
+\bibitem{queiroz2022genetrank}
+Sales de Queiroz, A., et al.: Gene prioritization based on random walks with restarts and absorbing states, to define gene sets regulating drug pharmacodynamics from single-cell analyses.
+PLoS One \textbf{17}(11), e0268956 (2022). \doi{10.1371/journal.pone.0268956}
+\end{thebibliography}
+
+\clearpage
+\appendix
+\counterwithin*{equation}{section}
+\renewcommand{\theequation}{\thesection\arabic{equation}}
+
+\section{Computation of the standardized score \texorpdfstring{$Z_g$}{Zg}}
+\label{app:zscore}
+
+In stratum $b$ with $n_b$ clones, $n_{b1}$ persister and $n_{b0}$ sensitive, let $R_{gk}$ be the rank of $\bar{x}_{gk}$ among the clones of that stratum, with tied values given their average rank.
+We centered and scaled each rank,
+\begin{equation}
+  a_{gk} = \frac{R_{gk} - (n_b + 1)/2}{n_b + 1},
+\end{equation}
+so that $a_{gk}$ averages zero within each stratum and strata of different sizes share a common scale.
+The test statistic sums these values over persister clones,
+\begin{equation}
+  T_g = \sum_{b}\ \sum_{k \in b,\ \text{persister}} a_{gk}.
+\end{equation}
+When fate labels are shuffled within strata, with the number of persister clones in each stratum fixed, $T_g$ has mean zero and variance
+\begin{equation}
+  V_g = \sum_{b} \frac{n_{b1}\, n_{b0}}{n_b (n_b - 1)} \sum_{k \in b} a_{gk}^{2},
+\end{equation}
+which accounts for ties.
+The standardized score is
+\begin{equation}
+  Z_g = \frac{T_g}{\sqrt{V_g}}.
+\end{equation}
+A positive $Z_g$ indicates higher expression in persister clones.
+Because $V_g$ does not change when labels are shuffled within strata, comparing permutations by $|T_g|$ or by $|Z_g|$ gives the same p-value.
+
+\section{Computation of the effect size \texorpdfstring{$\Delta_g$}{Delta g}}
+\label{app:delta}
+
+Let $\bar{x}_{g,b,\mathrm{per}}$ and $\bar{x}_{g,b,\mathrm{sen}}$ be the means of $\bar{x}_{gk}$ over the persister and sensitive clones in stratum $b$.
+The effect size is the weighted average of the within-stratum differences,
+\begin{equation}
+  \Delta_g = \frac{\sum_b w_b \left(\bar{x}_{g,b,\mathrm{per}} - \bar{x}_{g,b,\mathrm{sen}}\right)}{\sum_b w_b},
+  \qquad
+  w_b = \frac{n_{b1}\, n_{b0}}{n_b + 1},
+\end{equation}
+where $n_b$, $n_{b1}$ and $n_{b0}$ are defined as in Appendix~\ref{app:zscore}.
+A stratum receives a large weight when it contains many clones of both fates.
+These are the weights with which the statistic $T_g$ combines strata, so $\Delta_g$ and $Z_g$ summarize the strata in the same proportions.
+With 5, 5 and 7 persister clones and 234,103 and 28 sensitive clones, the weights were 4.9, 4.7 and 5.4 for the small, medium and large strata, so the three strata contributed about equally.
+A positive $\Delta_g$ indicates higher expression in persister clones, in log-normalized units.
+In the one-cell-per-clone check, $\bar{x}_{gk}$ was replaced by $x_{gc}$ of one randomly chosen cell per clone, and $\Delta_g$ was recomputed with the same weights.
+
+\end{document}
