@@ -1,4 +1,4 @@
-"""Plot Genetrank parameter sweeps and checks on the candidate rankings."""
+from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
@@ -8,46 +8,22 @@ import numpy as np
 import pandas as pd
 from scipy.stats import hypergeom, spearmanr
 
-from expression import FIG, TAB
-from genetrank import EDGE_CASES, REFERENCE_POOL, REFERENCE_R, SEEDS
-
 BLUE, RED, TEAL, PURPLE = "#256c96", "#be4437", "#148675", "#7a5596"
 GRAY = "#788592"
-METHODS = ("Expression |Z|", "PPR", "First hit", "Genetrank-AS", "Genetrank")
-REFERENCE_TARGETS = SEEDS["Targets"]
 
 
-def read(name):
-    return pd.read_csv(TAB / name, sep="\t")
-
-
-def panel(ax, letter, title):
-    ax.set_title(f"{letter}  {title}", loc="left", fontsize=11, fontweight="bold", pad=8)
-
-
-def grid(ax):
-    ax.set_axisbelow(True)
-    ax.grid(axis="y", color="#e4eaf0", linewidth=.75)
-
-
-def save(fig, filename):
-    FIG.mkdir(exist_ok=True, parents=True)
-    fig.savefig(FIG / filename, dpi=320, facecolor="white")
-    plt.close(fig)
-
-
-def parameter_map(fig, ax, table, metric, cmap):
+def parameter_map(fig, ax, table, metric, cmap, reference_r):
     matrix = table.pivot(index="k", columns="restart", values=metric)
     surface = ax.pcolormesh(matrix.columns, matrix.index, matrix, cmap=cmap, shading="nearest",
                             rasterized=True)
-    ax.axvline(REFERENCE_R, color="white", ls="--", lw=1.1, alpha=.9)
+    ax.axvline(reference_r, color="white", ls="--", lw=1.1, alpha=.9)
     ax.set(xlim=(.8, 0), yticks=matrix.index[::2].tolist() + [50],
            xlabel="Restart cutoff r  (sweep from 0.80)", ylabel="Shortlist size k")
     bar = fig.colorbar(surface, ax=ax, pad=.022)
     bar.ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0 if metric == "saturation" else 1))
 
 
-def saturation_figure(table):
+def saturation_figure(table, reference_r, path):
     table = table.loc[table.method.eq("Genetrank") & table.tau.eq(3) & table.direction.eq("decreasing")]
     fig = plt.figure(figsize=(13.2, 7.4), layout="constrained")
     fig.suptitle("How restart probability and shortlist size change Genetrank coverage",
@@ -56,45 +32,48 @@ def saturation_figure(table):
     axes = [fig.add_subplot(layout[0, :2]), fig.add_subplot(layout[0, 2:])]
     axes += [fig.add_subplot(layout[1, i]) for i in range(4)]
 
-    panel(axes[0], "A", "Saturation across the parameter grid")
-    parameter_map(fig, axes[0], table, "saturation", "viridis")
-    panel(axes[1], "B", "Relative saturation across the parameter grid")
-    parameter_map(fig, axes[1], table, "relative_saturation", "magma")
+    axes[0].set_title("A  Saturation across the parameter grid")
+    parameter_map(fig, axes[0], table, "saturation", "viridis", reference_r)
+    axes[1].set_title("B  Relative saturation across the parameter grid")
+    parameter_map(fig, axes[1], table, "relative_saturation", "magma", reference_r)
 
     for ax, letter, metric, label in [
         (axes[2], "C", "saturation", "Saturation"),
         (axes[3], "D", "relative_saturation", "Relative saturation"),
     ]:
-        panel(ax, letter, "Vary k at fixed r")
+        ax.set_title(f"{letter}  Vary k at fixed r")
         for rate, color in zip((.80, .30, .00), (PURPLE, TEAL, RED)):
             values = table.loc[table.restart.eq(rate)].sort_values("k")
             ax.plot(values.k, values[metric], color=color, lw=1.7, marker="o", ms=3,
                     label=f"r cutoff {rate:.2f}")
-        ax.set(xlabel="Shortlist size k", ylabel=label, xticks=[5, 20, 35, 50])
+        ax.set(xlabel="Shortlist size k", ylabel=label, xticks=[5, 20, 35, 50], axisbelow=True)
         ax.yaxis.set_major_formatter(PercentFormatter(1))
         if letter == "C":
             ax.legend(fontsize=7, loc="upper left", frameon=False)
-        grid(ax)
+        ax.grid(axis="y")
 
     for ax, letter, metric, label in [
         (axes[4], "E", "saturation", "Saturation"),
         (axes[5], "F", "relative_saturation", "Relative saturation"),
     ]:
-        panel(ax, letter, "Vary r at fixed k")
+        ax.set_title(f"{letter}  Vary r at fixed k")
         for k, color in zip((5, 10, 20, 50), (BLUE, TEAL, RED, PURPLE)):
             values = table.loc[table.k.eq(k)].sort_values("restart", ascending=False)
             ax.step(values.restart, values[metric], where="post", color=color, lw=1.55, label=f"k = {k}")
-        ax.axvline(REFERENCE_R, color=GRAY, lw=.8, ls="--", zorder=0)
-        ax.set(xlim=(.80, 0), xlabel="Restart cutoff r", ylabel=label, xticks=[.8, .6, .4, .2, 0])
+        ax.axvline(reference_r, color=GRAY, lw=.8, ls="--", zorder=0)
+        ax.set(xlim=(.80, 0), xlabel="Restart cutoff r", ylabel=label, xticks=[.8, .6, .4, .2, 0],
+               axisbelow=True)
         ax.yaxis.set_major_formatter(PercentFormatter(1))
         if letter == "E":
             ax.legend(fontsize=7, loc="upper left", ncols=2, frameon=False)
-        grid(ax)
-    save(fig, "figure4_genetrank_saturation.png")
+        ax.grid(axis="y")
+    fig.savefig(path, dpi=320, facecolor="white")
+    plt.close(fig)
 
 
 def pool_matrix(ax, report):
-    table = report.pivot(index="method", columns="candidate_pool", values="top10_overlap").loc[list(METHODS)]
+    methods = ["Expression |Z|", "PPR", "First hit", "Genetrank-AS", "Genetrank"]
+    table = report.pivot(index="method", columns="candidate_pool", values="top10_overlap").loc[methods]
     im = ax.imshow(table, cmap="Blues", vmin=0, vmax=10, aspect="auto")
     for row, col in np.ndindex(table.shape):
         value = int(table.iloc[row, col])
@@ -117,13 +96,13 @@ def rank_scatter(ax, table, x, y, xlabel, ylabel, labels):
                     arrowprops={"arrowstyle": "-", "color": color, "lw": .7, "shrinkB": 3})
     ticks = [1, 25, 50, 75, n]
     ax.set(xlim=(-3, n + 4), ylim=(n + 4, -3), xticks=ticks, yticks=ticks,
-           xlabel=xlabel, ylabel=ylabel)
-    grid(ax)
+           xlabel=xlabel, ylabel=ylabel, axisbelow=True)
+    ax.grid(axis="y")
 
 
-def pair_heatmap(fig, ax, pairs, genes):
-    selected = pairs.loc[pairs.pool_size.eq(REFERENCE_POOL) & pairs.restart.eq(REFERENCE_R)]
-    layers = [selected.pivot(index="gene", columns="target", values=label).loc[genes, REFERENCE_TARGETS]
+def pair_heatmap(fig, ax, pairs, genes, reference_pool, reference_r, targets):
+    selected = pairs.loc[pairs.pool_size.eq(reference_pool) & pairs.restart.eq(reference_r)]
+    layers = [selected.pivot(index="gene", columns="target", values=label).loc[genes, targets]
               for label in ("ratio_xp", "ratio_px")]
     ratios = np.concatenate(layers, axis=1)
     with np.errstate(divide="ignore"):
@@ -150,8 +129,9 @@ def pair_heatmap(fig, ax, pairs, genes):
 
 def edge_removal(ax, stress):
     names, before, after = [], [], []
-    baseline = stress.loc[stress.experiment.eq("reference_100")].set_index("gene")
-    for gene, target in EDGE_CASES:
+    baseline = stress.loc[stress.experiment.str.startswith("reference_")].set_index("gene")
+    cases = stress.loc[stress.removed_gene.notna(), ["removed_gene", "removed_target"]].drop_duplicates()
+    for gene, target in cases.itertuples(index=False):
         selected = stress.loc[stress.removed_gene.eq(gene) & stress.removed_target.eq(target)].set_index("gene")
         names.append(f"{gene} – {target}")
         before.append(int(baseline.loc[gene, "rank"]))
@@ -182,28 +162,29 @@ def endpoint_recovery(ax, summary):
         ax.step(k, np.r_[0, markers.cumsum()], where="post", label=name, color=color, lw=1.75)
     ax.axvline(10, color=GRAY, ls="--", lw=.8)
     ax.set(xlim=(0, n), ylim=(0, marker_count + .35), yticks=np.arange(marker_count + 1),
-           xlabel="Top k candidates", ylabel=f"Endpoint markers recovered (of {marker_count})")
+           xlabel="Top k candidates", ylabel=f"Endpoint markers recovered (of {marker_count})",
+           axisbelow=True)
     ax.legend(loc="lower right", frameon=False, fontsize=7)
-    grid(ax)
+    ax.grid(axis="y")
 
 
-def diagnostics_figure(summary, report, pairs, stress):
+def diagnostics_figure(summary, report, pairs, stress, reference_pool, reference_r, targets, path):
     fig, axes = plt.subplots(2, 3, figsize=(14.6, 8.8), layout="constrained")
     fig.suptitle("What changes Genetrank rankings and what the shortlist recovers",
                  fontsize=15, fontweight="bold")
     a, b, c, d, e, f = axes.ravel()
-    panel(a, "A", "Candidate pool changes")
+    a.set_title("A  Candidate pool changes")
     pool_matrix(a, report)
-    panel(b, "B", "Effect of zero-restart normalization")
+    b.set_title("B  Effect of zero-restart normalization")
     rank_scatter(b, summary, "genetrank_as_rank", "genetrank_rank",
                  "Genetrank-AS rank", "Genetrank rank",
                  [("POLA1", (-24, -8), RED), ("TOR1AIP1", (-44, -27), BLUE),
                   ("RPS24", (9, -7), TEAL)])
-    panel(c, "C", "Bidirectional scores for selected genes")
+    c.set_title("C  Bidirectional scores for selected genes")
     genes = list(dict.fromkeys(summary.nsmallest(4, "genetrank_rank").index.tolist() + ["IL1RAPL1", "RPS24"]))
-    pair_heatmap(fig, c, pairs, genes)
+    pair_heatmap(fig, c, pairs, genes, reference_pool, reference_r, targets)
 
-    panel(d, "D", "Raise HIPPIE cutoff from 0.72 to 0.73")
+    d.set_title("D  Raise HIPPIE cutoff from 0.72 to 0.73")
     thresholds = stress.loc[stress.experiment.str.endswith("_shared")].pivot(
         index="gene", columns="experiment", values="rank")
     rank_scatter(d, thresholds, "cutoff_0.72_shared", "cutoff_0.73_shared",
@@ -212,25 +193,33 @@ def diagnostics_figure(summary, report, pairs, stress):
     rho = spearmanr(thresholds.iloc[:, 0], thresholds.iloc[:, 1]).statistic
     d.text(.95, .95, f"Spearman ρ = {rho:.2f}", transform=d.transAxes, ha="right", va="top",
            fontsize=8, bbox={"facecolor": "white", "edgecolor": "none", "alpha": .9})
-    panel(e, "E", "Remove one direct interaction")
+    e.set_title("E  Remove one direct interaction")
     edge_removal(e, stress)
-    panel(f, "F", "Same-study endpoint marker recovery")
+    f.set_title("F  Same-study endpoint marker recovery")
     endpoint_recovery(f, summary)
-    save(fig, "figure5_genetrank_diagnostics.png")
+    fig.savefig(path, dpi=320, facecolor="white")
+    plt.close(fig)
 
 
-def model_figures():
+def model_figures(tables, figures, reference_r, reference_pool, targets):
     with plt.rc_context({
         "font.family": "DejaVu Sans", "font.size": 9, "axes.spines.top": False,
         "axes.spines.right": False, "axes.edgecolor": "#8292a0", "axes.linewidth": .8,
         "axes.labelcolor": "#273b4a", "xtick.color": "#334c5e", "ytick.color": "#334c5e",
         "figure.constrained_layout.w_pad": .12, "figure.constrained_layout.h_pad": .10,
+        "axes.titlelocation": "left", "axes.titlesize": 11, "axes.titleweight": "bold",
+        "axes.titlepad": 8, "grid.color": "#e4eaf0", "grid.linewidth": .75,
     }):
-        saturation_figure(read("genetrank_saturation.tsv"))
-        diagnostics_figure(read("genetrank_candidate_summary.tsv").set_index("gene"),
-                           read("candidate_pool_stability.tsv"), read("genetrank_pair_scores.tsv.gz"),
-                           read("genetrank_edge_stress.tsv"))
+        saturation_figure(pd.read_csv(tables / "genetrank_saturation.tsv", sep="\t"), reference_r,
+                          figures / "figure4_genetrank_saturation.png")
+        diagnostics_figure(pd.read_csv(tables / "genetrank_candidate_summary.tsv", sep="\t").set_index("gene"),
+                           pd.read_csv(tables / "candidate_pool_stability.tsv", sep="\t"),
+                           pd.read_csv(tables / "genetrank_pair_scores.tsv.gz", sep="\t"),
+                           pd.read_csv(tables / "genetrank_edge_stress.tsv", sep="\t"),
+                           reference_pool, reference_r, targets, figures / "figure5_genetrank_diagnostics.png")
 
 
 if __name__ == "__main__":
-    model_figures()
+    root = Path(__file__).resolve().parents[1]
+    model_figures(root / "results/tables", root / "results/figures", reference_r=.30, reference_pool=100,
+                  targets=["BRAF", "MAP2K1", "MAP2K2"])

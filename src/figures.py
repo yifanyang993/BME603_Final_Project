@@ -1,4 +1,4 @@
-"""Generate publication-size figures from the exported tables."""
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -7,37 +7,21 @@ import matplotlib.pyplot as plt
 from matplotlib import ticker
 from matplotlib.colors import Normalize
 from matplotlib.patches import Patch
-from scipy.stats import spearmanr
-from expression import DATA, DISCOVERY_Q, TAB, FIG
 from genetrank_figures import model_figures
 
-BLUE, ORANGE, GRAY = "#17658A", "#BA581E", "#56636B"
+BLUE, ORANGE = "#17658A", "#BA581E"
 WIDTH = 6.65
 FATES = ("Sensitive", "Persister")
 SET2 = ("#66c2a5", "#fc8d62")
 DE_BLUE, DE_RED = "#1f77b4", "#d62728"
 
 
-def tab(name):
-    return pd.read_csv(TAB / (name + ".tsv"), sep="\t")
-
-
-def write(fig, name):
-    FIG.mkdir(exist_ok=True, parents=True)
-    fig.savefig(FIG / (name + ".png"), dpi=320)
-    plt.close(fig)
-
-
-def title(ax, text):
-    ax.set_title(text, loc="left", pad=7, fontsize=10, fontweight="bold")
-
-
-def expression_volcano(ax, screen):
+def expression_volcano(ax, screen, q_cutoff):
     evidence = -np.log10(screen.q_bh)
-    significant = screen.q_bh.lt(DISCOVERY_Q)
+    significant = screen.q_bh.lt(q_cutoff)
     ax.scatter(screen.loc[~significant, "delta"], evidence.loc[~significant],
                s=6, color="#c8c8c8", alpha=.6, linewidths=0)
-    ax.axhline(-np.log10(DISCOVERY_Q), color="grey", ls="--", lw=.8)
+    ax.axhline(-np.log10(q_cutoff), color="grey", ls="--", lw=.8)
     ax.axvline(0, color="grey", ls="--", lw=.7)
     styles = {
         -1: ("Lower in persister", DE_BLUE, (7, 8), "left"),
@@ -153,28 +137,22 @@ def sampling_balance(ax, clones):
     ax.legend(ncols=2, fontsize=7.5, loc="upper center", bbox_to_anchor=(.5, -.12))
 
 
-def clone_qc_violin(ax, clones, column, ylabel, rng):
-    for i, (fate, color) in enumerate(zip(FATES, SET2)):
-        values = clones.loc[clones.fate.eq(fate), column].to_numpy()
-        violin_points(ax, values, i, color, .68, rng)
-    ax.set(xlim=(-.6, 1.6), xticks=[0, 1], xticklabels=FATES, ylabel=ylabel)
-    ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,g}"))
-
-
-def sampling():
-    clones = pd.read_csv(DATA / "day0_clones.tsv", sep="\t")
+def sampling(data, tables, figures, q_cutoff):
+    clones = pd.read_csv(data / "day0_clones.tsv", sep="\t")
     primary = clones.loc[clones.in_primary]
-    screen = tab("clone_expression_screen")
-    discoveries = screen.loc[screen.q_bh.lt(DISCOVERY_Q)].join(
-        tab("pretreatment_figure_data").set_index("feature"), on="feature", validate="one_to_one")
-    expression = pd.read_csv(DATA / "clone_mean_log_expression.tsv.gz", sep="\t", index_col=0)
+    screen = pd.read_csv(tables / "clone_expression_screen.tsv", sep="\t")
+    discoveries = screen.loc[screen.q_bh.lt(q_cutoff)].join(
+        pd.read_csv(tables / "pretreatment_figure_data.tsv", sep="\t").set_index("feature"),
+        on="feature", validate="one_to_one")
+    expression = pd.read_csv(data / "clone_mean_log_expression.tsv.gz", sep="\t", index_col=0)
     rng = np.random.default_rng(603)
     with plt.rc_context({
         "font.size": 10, "axes.labelcolor": "black", "axes.edgecolor": "#888888",
         "axes.linewidth": .7, "xtick.color": "#333333", "ytick.color": "#333333",
         "axes.grid": True, "axes.grid.axis": "y", "grid.color": "#dddddd", "grid.linewidth": .6,
         "axes.axisbelow": True, "figure.constrained_layout.w_pad": .10,
-        "figure.constrained_layout.h_pad": .09,
+        "figure.constrained_layout.h_pad": .09, "axes.titlelocation": "left", "axes.titlesize": 11,
+        "axes.titlepad": 8, "axes.titleweight": "normal",
     }):
         fig = plt.figure(figsize=(15.5, 11.2), layout="constrained")
         rows = fig.add_gridspec(3, 1, height_ratios=[1.16, 1.2, 1])
@@ -188,35 +166,39 @@ def sampling():
             "Clone-size composition", "Library size", "Detected RNA features", "Mitochondrial QC",
         )
         for letter, ax, label in zip("ABCDEFGHI", panels, labels):
-            ax.set_title(f"{letter}  {label}", loc="left", fontsize=11, pad=8)
+            ax.set_title(f"{letter}  {label}")
 
-        expression_volcano(panels[0], screen)
+        expression_volcano(panels[0], screen, q_cutoff)
         example_violins(panels[3], screen, expression, primary, rng)
         sampling_balance(panels[5], clones)
         metrics = (("median_umi", "Median UMIs per cell"),
                    ("median_detected_features", "Median features per cell"),
                    ("median_pct_mito", "Median mitochondrial UMIs (%)"))
         for ax, (column, ylabel) in zip(panels[6:], metrics):
-            clone_qc_violin(ax, primary, column, ylabel, rng)
+            for i, (fate, color) in enumerate(zip(FATES, SET2)):
+                violin_points(ax, primary.loc[primary.fate.eq(fate), column].to_numpy(), i, color, .68, rng)
+            ax.set(xlim=(-.6, 1.6), xticks=[0, 1], xticklabels=FATES, ylabel=ylabel)
+            ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,g}"))
 
         if discoveries.empty:
             for ax in (panels[1], panels[2], panels[4]):
-                ax.text(.5, .5, "No features passed BH q < 0.05", transform=ax.transAxes,
+                ax.text(.5, .5, f"No features passed BH q < {q_cutoff:g}", transform=ax.transAxes,
                         ha="center", va="center")
                 ax.set_axis_off()
         else:
             clone_heatmap(fig, panels[1], expression.loc[discoveries.feature, primary.clone], primary)
             expression_dotplot(fig, panels[2], discoveries)
             resampled_effects(panels[4], discoveries)
-        write(fig, "figure1_clone_expression")
+        fig.savefig(figures / "figure1_clone_expression.png", dpi=320)
+        plt.close(fig)
 
 
-def ranking():
-    c=tab("candidate_summary").head(10).set_index("gene")
-    scores=tab("all_network_rankings")
+def ranking(tables, figures):
+    c=pd.read_csv(tables / "candidate_summary.tsv", sep="\t").head(10).set_index("gene")
+    scores=pd.read_csv(tables / "all_network_rankings.tsv", sep="\t")
     fig,(a,b)=plt.subplots(1,2,figsize=(WIDTH,3.02),layout="constrained",
                            gridspec_kw={"width_ratios":[1,1.16]})
-    title(a,"A   Rank across 32 settings")
+    a.set_title("A   Rank across 32 settings")
     ys=np.arange(len(c))
     a.hlines(ys,c.best_rank,c.worst_rank,color="#81939C",lw=1.7)
     a.scatter(c.ppr_rank,ys,color=BLUE,s=28,zorder=3,label="Reference PPR")
@@ -224,7 +206,7 @@ def ranking():
           xticks=[1,10,20,30],xlim=(-.5,max(32,c.worst_rank.max()+1)))
     a.xaxis.grid(True,color="#DDE3E5",lw=.55)
     a.set_axisbelow(True)
-    title(b,"B   Seed choice at restart 0.30")
+    b.set_title("B   Seed choice at restart 0.30")
     seeds=["BRAF","MEK","Targets","MAPK core"]
     ranks=scores.query("method=='PPR' and restart==.3").pivot(index="gene",columns="seed",values="rank")
     grid=ranks.loc[c.index,seeds].values
@@ -236,19 +218,19 @@ def ranking():
     b.set(xticks=range(4),xticklabels=["BRAF","MEK","Targets","MAPK\ncore"],yticks=[])
     b.tick_params(axis="x",length=0)
     for sp in b.spines.values(): sp.set_visible(False)
-    # Each tile carries its exact rank. The color scale is also labeled.
     cb=fig.colorbar(im,ax=b,shrink=.78,aspect=23,pad=.035)
     cb.set_label("Rank",fontsize=8)
     cb.set_ticks([1,10,grid.max()] if grid.max()>10 else [1,grid.max()])
-    write(fig,"figure2_candidate_ranks")
+    fig.savefig(figures / "figure2_candidate_ranks.png", dpi=320)
+    plt.close(fig)
 
 
-def stability():
-    g=tab("pairwise_stability")
-    ctrl=tab("degree_matched_control").set_index("gene")
+def stability(tables, figures):
+    g=pd.read_csv(tables / "pairwise_stability.tsv", sep="\t")
+    ctrl=pd.read_csv(tables / "degree_matched_control.tsv", sep="\t").set_index("gene")
     fig,(a,b)=plt.subplots(1,2,figsize=(WIDTH,2.64),layout="constrained",
                            gridspec_kw={"width_ratios":[1,1.17]})
-    title(a,"A   Change one model setting")
+    a.set_title("A   Change one model setting")
     rng=np.random.default_rng(1)
     queries=["seed_a == seed_b and restart_a == restart_b",
              "seed_a == seed_b and method_a == method_b",
@@ -259,7 +241,7 @@ def stability():
         a.plot([np.median(v)]*2,[i-.22,i+.22],color="black",lw=1.8)
     a.set(yticks=range(3),yticklabels=["Walk rule","Restart","Seeds"],ylim=(2.55,-.55),
           xlim=(.75,1.015),xlabel="Spearman rank correlation",xticks=[.8,.9,1.])
-    title(b,"B   Connectivity and PPR")
+    b.set_title("B   Connectivity and PPR")
     b.scatter(ctrl.strength,ctrl.target_ppr,s=13,color="#748B96",alpha=.68,linewidths=0)
     for gene,xy in [("POLA1",(-2,-12)),("TOR1AIP1",(4,4)),("NPM1",(-1,6))]:
         row=ctrl.loc[gene]
@@ -268,16 +250,20 @@ def stability():
                    ha="right" if gene=="NPM1" else "left",fontsize=7.3)
     b.set(xscale="log",yscale="log",xlabel="Weighted degree",ylabel="Reference PPR probability")
     b.set_ylim(top=ctrl.target_ppr.max()*2.05)
-    write(fig,"figure3_stability_degree")
+    fig.savefig(figures / "figure3_stability_degree.png", dpi=320)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[1]
+    data, tables, figures = root / "data/processed", root / "results/tables", root / "results/figures"
     plt.rcParams.update({"font.family":"DejaVu Sans","font.size":8.4,"axes.spines.top":False,
                          "axes.spines.right":False,"axes.edgecolor":"#69767D","axes.linewidth":.65,
                          "axes.labelcolor":"#263A44","xtick.color":"#344852","ytick.color":"#344852",
                          "legend.frameon":False,"figure.constrained_layout.w_pad":.055,
-                         "figure.constrained_layout.h_pad":.045})
-    sampling()
-    ranking()
-    stability()
-    model_figures()
+                         "figure.constrained_layout.h_pad":.045,"axes.titlelocation":"left",
+                         "axes.titlesize":10,"axes.titleweight":"bold","axes.titlepad":7})
+    sampling(data, tables, figures, q_cutoff=0.05)
+    ranking(tables, figures)
+    stability(tables, figures)
+    model_figures(tables, figures, reference_r=.30, reference_pool=100, targets=["BRAF", "MAP2K1", "MAP2K2"])
