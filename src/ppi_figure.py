@@ -12,7 +12,7 @@ TARGETS = ("BRAF", "MAP2K1", "MAP2K2")
 def parse_args():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Plot drug targets, leading PPR candidates, and one-hop connector proteins."
+        description="Plot drug targets, leading candidates, and selected BRAF bridge proteins."
     )
     parser.add_argument("--candidates", type=Path,
                         default=root / "results/tables/candidate_summary.tsv",
@@ -55,16 +55,35 @@ def load_graph_inputs(candidate_path, edge_path, n_candidates, cutoff):
     target_genes = set(TARGETS)
     core_genes = candidate_genes | target_genes
     neighbors = {}
-    for row in edges.itertuples(index=False):
-        neighbors.setdefault(row.a, set()).add(row.b)
-        neighbors.setdefault(row.b, set()).add(row.a)
+    confidence = {}
+    for edge in edges.itertuples(index=False):
+        neighbors.setdefault(edge.a, set()).add(edge.b)
+        neighbors.setdefault(edge.b, set()).add(edge.a)
+        confidence[(edge.a, edge.b)] = edge.weight
 
-    # A connector has a qualifying edge to at least one target and one candidate.
-    target_neighbors = set().union(*(neighbors.get(gene, set()) for gene in target_genes))
-    candidate_neighbors = set().union(*(neighbors.get(gene, set()) for gene in candidate_genes))
-    connectors = (target_neighbors & candidate_neighbors) - core_genes
-    graph_genes = core_genes | connectors
-    displayed_edges = edges.loc[edges.a.isin(graph_genes) & edges.b.isin(graph_genes)].copy()
+    # Keep one strongest two-edge BRAF path per candidate to limit clutter.
+    bridge_pairs = set()
+    for gene in candidates.gene:
+        shared = (neighbors.get("BRAF", set()) & neighbors.get(gene, set())) - core_genes
+        if not shared:
+            continue
+        def path_score(connector):
+            pair1 = tuple(sorted(("BRAF", connector)))
+            pair2 = tuple(sorted((connector, gene)))
+            return confidence[pair1] * confidence[pair2]
+        connector = max(sorted(shared), key=path_score)
+        bridge_pairs.add(("BRAF", connector))
+        bridge_pairs.add((connector, gene))
+
+    connector_genes = {gene for pair in bridge_pairs for gene in pair} - core_genes
+    graph_genes = core_genes | connector_genes
+    direct_edges = edges.loc[edges.a.isin(core_genes) & edges.b.isin(core_genes)]
+    bridge_edges = pd.DataFrame(
+        [(a, b, confidence[tuple(sorted((a, b)))]) for a, b in sorted(bridge_pairs)],
+        columns=["a", "b", "weight"],
+    )
+    displayed_edges = pd.concat([direct_edges, bridge_edges], ignore_index=True)
+    displayed_edges = displayed_edges.drop_duplicates(["a", "b"], keep="first")
 
     candidate_info = candidates.set_index("gene")
     rows = []
@@ -78,7 +97,7 @@ def load_graph_inputs(candidate_path, edge_path, n_candidates, cutoff):
             rank = candidate_info.at[gene, "ppr_rank"]
             delta = candidate_info.at[gene, "delta"] if "delta" in candidate_info else np.nan
         else:
-            role = "Connector"
+            role = "BRAF bridge"
             rank = np.nan
             delta = np.nan
         rows.append((gene, role, rank, delta))
@@ -97,7 +116,8 @@ def column_positions(genes, count):
     """Place labels evenly in a vertical column with a little padding at both ends."""
     if count == 1:
         return {genes[0]: 0.0}
-    ys = np.arange(count, dtype=float) - (count - 1) / 2
+    # Preserve the displayed order from top to bottom (rank 1 first).
+    ys = (count - 1) / 2 - np.arange(count, dtype=float)
     return dict(zip(genes, ys))
 
 
@@ -105,33 +125,34 @@ def draw_graph(nodes, edges, output_stem, cutoff):
     targets = nodes.loc[nodes.role.eq("Drug target"), "gene"].tolist()
     candidates = (nodes.loc[nodes.role.eq("Candidate")]
                   .sort_values(["ppr_rank", "gene"]).gene.tolist())
-    connectors = sorted(nodes.loc[nodes.role.eq("Connector"), "gene"].tolist())
-
-    # Three columns make the two-edge target–connector–candidate paths easy to follow.
+    connectors = sorted(nodes.loc[nodes.role.eq("BRAF bridge"), "gene"].tolist())
+    # Three columns show the selected indirect BRAF paths explicitly.
     positions = {}
     for x, genes in ((0.0, targets), (1.8, connectors), (3.6, candidates)):
         y_map = column_positions(genes, len(genes))
         positions.update({gene: (x, y) for gene, y in y_map.items()})
 
-    max_column = max(len(targets), len(connectors), len(candidates))
+    max_column = max(len(targets), len(candidates))
     height = max(4.0, 0.36 * max_column)
-    fig, ax = plt.subplots(figsize=(10.5, height), layout="constrained")
-    ax.set_title("Drug targets, leading candidates, and one-hop connectors", loc="left", weight="bold")
-    ax.text(0, 1.015, f"HIPPIE confidence ≥ {cutoff:g}  ·  connectors link a target and a candidate",
-            transform=ax.transAxes, color="#53636B", fontsize=9, va="bottom")
+    fig, ax = plt.subplots(figsize=(10.5, height + 1.0))
+    fig.subplots_adjust(left=0.09, right=0.91, top=0.82, bottom=0.20)
+    fig.text(0.08, 0.965, "Protein–protein interaction graph", ha="left", va="top",
+             fontsize=13, weight="bold", color="#263A44")
+    fig.text(0.08, 0.915,
+             f"Targets and top {len(candidates)} PPR candidates · HIPPIE confidence ≥ {cutoff:g} · "
+             "direct edges plus one selected BRAF bridge per candidate",
+             ha="left", va="top", fontsize=8.7, color="#53636B")
 
-    max_weight = float(edges.weight.max()) if not edges.empty else cutoff
-    widths = 0.6 + 2.0 * (edges.weight.to_numpy() - cutoff) / max(max_weight - cutoff, 1e-9)
-    for edge, width in zip(edges.itertuples(index=False), widths):
+    for edge in edges.itertuples(index=False):
         x1, y1 = positions[edge.a]
         x2, y2 = positions[edge.b]
         ax.plot([x1, x2], [y1, y2], color="#9AA9AF", alpha=0.55,
-                linewidth=width, zorder=1)
+                linewidth=1.0, zorder=1)
 
     styles = {
         "Drug target": dict(marker="s", color="#D97924", size=115),
         "Candidate": dict(marker="o", color="#287A9B", size=86),
-        "Connector": dict(marker="D", color="#C6CDD0", size=56),
+        "BRAF bridge": dict(marker="D", color="#C6CDD0", size=56),
     }
     for role, style in styles.items():
         group = nodes.loc[nodes.role.eq(role)]
@@ -143,8 +164,7 @@ def draw_graph(nodes, edges, output_stem, cutoff):
                    label=f"{role} (n={len(group)})")
         for gene, (x, y) in zip(group.gene, xy):
             if role == "Candidate":
-                rank = int(group.loc[group.gene.eq(gene), "ppr_rank"].iloc[0])
-                label = f"{gene}  (PPR {rank})"
+                label = gene
             else:
                 label = gene
             dx = -0.13 if role == "Drug target" else 0.13
@@ -155,11 +175,9 @@ def draw_graph(nodes, edges, output_stem, cutoff):
     ax.set_xlim(-0.65, 4.25)
     y_extent = max(1.0, max_column / 2 + 0.8)
     ax.set_ylim(-y_extent, y_extent)
-    ax.text(0.0, -y_extent + 0.15, "Drug targets", ha="center", va="top", color="#53636B", fontsize=8)
-    ax.text(1.8, -y_extent + 0.15, "One-hop connectors", ha="center", va="top", color="#53636B", fontsize=8)
-    ax.text(3.6, -y_extent + 0.15, "Leading PPR candidates", ha="center", va="top", color="#53636B", fontsize=8)
     ax.axis("off")
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.07), ncol=3, frameon=False, fontsize=8)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.17), ncol=3,
+              frameon=False, fontsize=8)
     output_stem.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_stem.with_suffix(".png"), dpi=320, bbox_inches="tight")
     fig.savefig(output_stem.with_suffix(".pdf"), bbox_inches="tight")
