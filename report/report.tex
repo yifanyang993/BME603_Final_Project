@@ -7,6 +7,9 @@
 % below keeps a page number at the bottom.
 \documentclass{llncs}
 %
+% Page margins: overrides the narrow LNCS text block (12.2 x 19.3 cm).
+\usepackage[letterpaper, top=1in, bottom=1in, left=1in, right=1in]{geometry}
+%
 \usepackage[T1]{fontenc}
 % T1 fonts will be used to generate the final print and online PDFs,
 % so please use T1 fonts in your manuscript whenever possible.
@@ -51,7 +54,12 @@
 \maketitle              % typeset the header of the contribution
 %
 \begin{abstract}
-% TODO: 150--250 words.
+We used personalized random walks to rank melanoma genes by their proximity to their drug targets -- BRAF, MAP2K1(MEK1), MAP2K2 (MEK2) in a Protein-Protein Interaction network.
+We first identified genes whose pretreatment expression differed between clones that later persisted or declined under inhibitor therapy.
+We then ranked those candidates based on the HIPPIE protein network eligibility.
+IL1RAPL1 and HPS1 were identified as the top two pretreatment genes, and NPM1, PTGES3, and PDZD8 stayed in the top ten when implementing Genetrank.
+When manipulating seed genes and seed choice restart probabilities, results show that these factors carry a greater impact than rank rules, and highly connected proteins generally had higher ranking scores.
+Together, these findings highlight key pretreatment gene candidates driving clonal persistence and demonstrate how parameter selection shapes biomarker discovery to improve melanoma treatment.
 
 %\keywords{First keyword  \and Second keyword \and Another keyword.}
 \end{abstract}
@@ -61,7 +69,47 @@
 \section{Introduction}
 \label{sec:intro}
 
-% TODO
+Melanoma is a skin cancer arising from melanocytes, cells that give skin its pigmentation.
+BRAF and MEK are key proteins in the MAPK pathway that regulate cell growth and signaling~\cite{cohen2019mapk}.
+In over 50 percent of melanoma cases, BRAF is often mutated~\cite{ottaviano2021braf}.
+MEK is not as frequently mutated but is overactive because BRAF signals it~\cite{fang2026mapk}.
+Advanced stage melanoma cases are often treated with combination BRAF and MEK inhibitors.
+While 5 year prognoses are often favorable, melanoma recurrences may occur and are more likely for advanced cases~\cite{ismail2022longterm}.
+
+Melanoma tumors often contain a heterogeneity of cell types that have varying responses/sensitivities to its treatment~\cite{ottaviano2021braf}.
+This heterogeneity can introduce challenges for effectively treating the melanoma cancer.
+When a melanoma recurs after BRAF and MEK inhibition, a gene that is abundant in the surviving tumor could have been active before treatment or could have changed during therapy~\cite{li2026clonal}.
+Lineage tracing helps separate these possibilities.
+Li and colleagues tagged melanoma cells with heritable barcodes and followed their descendants during treatment with dabrafenib and trametinib.
+Cells sampled before treatment could therefore be grouped by what later happened to their clone.
+We used those measurements to ask whether the clones that persisted already differed in expression from the clones that declined~\cite{li2026clonal}.
+
+A baseline expression difference tells us little on its own about how a gene relates to the proteins the drugs inhibit.
+A protein-protein interaction (PPI) network offers a second line of evidence.
+Schaefer et al.\ developed HIPPIE, a human PPI database that displays interactions from various sources and assigns weights of confidence scores~\cite{schaefer2012hippie}.
+From this framework, connections between candidate genes and signaling pathways are mapped.
+This allows researchers to focus on high-confidence gene : pathway interactions with greater precision.
+Moreover, this framework is directly applicable to visualizing how differentially expressed genes connect to BRAF/MEK1/MEK2.
+
+% TODO: Fig. 1. The manuscript links to image.png, which is not in the repository,
+% and marks the figure as not final. Set the path and uncomment when it is ready.
+%\begin{figure}
+%\includegraphics[width=\textwidth]{image.png}
+%\caption{PPI Mapping of Candidate Genes to BRAF/MEK1/MEK2 proteins in the MAPK pathway.}
+%\label{fig:ppi}
+%\end{figure}
+
+Because having network interactions does not reveal which genes are functionally closer to drug targets, network propagation via Genetrank addresses this outcome.
+Prior work by Sales de Queiroz et al.\ builds on this framework by incorporating absorbing states into random walks, enabling target-related genes to be ranked based on how strongly signals propagate to them across the network~\cite{queiroz2022genetrank}.
+
+Starting a walk at BRAF, MAP2K1 (MEK1), and MAP2K2 (MEK2) lets us ask which candidates are easiest to reach from those targets.
+A highly connected protein, however, may be easy to reach from almost anywhere.
+We therefore asked three questions.
+\begin{itemize}
+  \item Which genes showed a pretreatment difference between clonal fates?
+  \item Which stayed near the top when we changed the walk?
+  \item Which scored unusually highly when the walk started at the actual drug targets?
+\end{itemize}
 
 \section{Methods}
 \label{sec:methods}
@@ -110,7 +158,161 @@ Because highly connected proteins receive high PPR scores from almost any starti
 \section{Results}
 \label{sec:results}
 
-% TODO
+\subsection{Pretreatment expression differed between the two clonal fates}
+
+The primary comparison included 17 persister clones (314 cells) and 365 sensitive clones (2,324 cells).
+Of 12,536 features tested, 12 reached expression $\qval < 0.05$.
+IL1RAPL1 had the largest absolute rank statistic ($Z = 4.52$).
+Its expression was higher in persister clones, with a size-stratified mean difference of $+0.334$ log-normalized units ($\qval = 0.013$).
+HPS1 showed the opposite pattern (difference $-0.157$, $\qval = 0.028$).
+Individual clone values overlapped even for IL1RAPL1.
+% Source: results/tables/fate_associated_features.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figure1_clone_expression.png}
+\caption{\textbf{Pretreatment expression and clone sampling.}
+A shows the size-stratified expression difference (persister minus sensitive) and $-\log_{10}$(BH \qval) for all tested features.
+The horizontal dashed line marks $\qval = 0.05$.
+B shows the significant features across individual primary-analysis clones, ordered by cell count within each fate.
+Heatmap colors show within-feature z scores clipped to $\pm 2$ for display, and each fate occupies half the panel.
+C shows mean log-normalized expression by color and the fraction of clones with detectable expression by dot area.
+D shows the clone distributions for the feature with the largest absolute test statistic in each direction.
+E shows the primary estimate (dot) and the middle 95\% of the differences from 100 one-cell-per-clone draws (line).
+F shows clone-size composition among all two-fate clones.
+G--I show per-clone quality summaries for the samples in the primary analysis.
+In D and G--I, points represent clones and horizontal bars mark medians.}
+\label{fig:expression}
+\end{figure}
+
+\subsection{Seed choice changed the shortlist more than the stopping rule}
+
+At fixed seeds and restart probability, PPR and first-hit ranks correlated at $\rho = 0.99934$--$0.99996$.
+The two rules shared all ten leading candidates in 14 of 16 comparisons and nine in the other two.
+Changing only the seeds reduced top-ten overlap to as few as 5 genes.
+Changing only the restart probability reduced it to 4.
+NPM1, PTGES3, and PDZD8 remained in the top ten under all 32 settings.
+Expanding the pool to 200 candidates barely changed the first-hit ordering of the original 100 at the reference settings ($\rho = 0.9997$).
+% Source: results/tables/pairwise_stability.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figure2_candidate_ranks.png}
+\caption{\textbf{Sensitivity of the ten leading reference candidates.}
+Dots show reference PPR rank, and horizontal lines span each gene's best and worst rank across all settings.
+The heatmap shows how PPR rank changes with the seed set at $r = 0.30$.}
+\label{fig:ranks}
+\end{figure}
+
+\subsection{Expression evidence and target proximity favored different candidates}
+
+Table~\ref{tab:candidates} shows why each type of evidence matters.
+IL1RAPL1 led the expression screen but ranked 84th by reference PPR.
+RPS24 was the only reference top-ten gene that passed the expression screen, and its baseline expression was lower in persister clones.
+NPM1 ranked highly across every setting, yet its reference score was only 0.80 times the median obtained from matched random starts.
+Across all 100 candidates, reference PPR scores correlated strongly with weighted degree ($\rho = 0.948$).
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Selected candidates under the three-target reference model.}
+$\Delta$ is the size-stratified difference in mean log-normalized expression, persister minus sensitive.
+Expression \qval\ tests association with fate.
+Seed \qval\ tests whether the reference PPR score is unusually high compared with matched random starts.}
+\label{tab:candidates}
+% Source: results/tables/candidate_summary.tsv, results/tables/degree_matched_control.tsv
+\setlength{\tabcolsep}{8pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lrrrrr}
+\hline
+Gene & Expression $\Delta$ & Expression \qval & PPR rank & First-hit rank & Seed \qval \\
+\hline
+IL1RAPL1 & $+0.334$ & 0.013 & 84 & 83 & 0.827 \\
+RPS24    & $-0.232$ & 0.030 & 8  & 8  & 0.827 \\
+NPM1     & $+0.154$ & 0.138 & 3  & 3  & 0.827 \\
+POLA1    & $+0.087$ & 0.186 & 2  & 2  & 0.010 \\
+TOR1AIP1 & $-0.092$ & 0.131 & 1  & 1  & 0.610 \\
+\hline
+\end{tabular}
+\end{table}
+
+POLA1 was the only candidate to pass the matched-seed test.
+Its reference PPR score was 18.9 times the random-start median ($\qval = 0.010$).
+Its rank nevertheless depended on the interaction evidence used to build the graph.
+Raising the confidence cutoff from 0.72 to 0.73 excluded its direct edge to MAP2K2.
+POLA1 moved from rank 2 of 100 to rank 14 of 92.
+TOR1AIP1 also lost a direct edge, to MAP2K1, and moved from first to rank 23.
+% Source: results/tables/sensitivity_rankings.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figure3_stability_degree.png}
+\caption{\textbf{Rank agreement and network connectivity.}
+In panel A each point compares two settings that differ in a single factor.
+Black lines mark median correlations.
+In panel B each point is one candidate, and both axes use logarithmic scales.}
+\label{fig:stability}
+\end{figure}
+
+\subsection{Genetrank coverage grew as the restart sweep broadened}
+
+With $\tau = 3$ and a top-ten shortlist, extending the restart sweep from 0.80 down to 0.30 recovered 12 distinct candidates.
+Extending it down to zero recovered 16.
+Taking the top 50 at each restart recovered 88 of the 100 candidates over the full sweep.
+A plateau in the step curves marks restart settings that add no genes to the accumulated shortlist.
+% Source: results/tables/genetrank_saturation.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figure4_genetrank_saturation.png}
+\caption{\textbf{Parameter sweep for Genetrank.}
+The candidate pool contains 100 genes and the score averages all three target contributions ($\tau = 3$).
+A and B show the fraction of distinct candidates accumulated from restart 0.80 down to the indicated cutoff and that fraction divided by $k$, respectively.
+C and D fix the restart cutoff and vary $k$.
+E and F fix $k$ and show where extending the sweep adds new candidates.
+The dashed line marks the reference restart cutoff.}
+\label{fig:saturation}
+\end{figure}
+
+\subsection{Normalization and interaction evidence changed Genetrank priorities}
+
+The first three genes under reference Genetrank were POLA1, TOR1AIP1, PAK4.
+Its top ten contained 0 genes with expression $\qval < 0.05$, and RPS24 ranked 84th.
+When the pool changed from 100 to 50 or 200 candidates, Genetrank retained 4 and 6 of its reference top ten, respectively.
+PPR retained 7 and 4, and pooled first hit retained 7 and 4.
+Among the 92 genes present at both HIPPIE cutoffs, ranks at 0.72 and 0.73 had Spearman $\rho = 0.40$.
+Removing the direct MAP2K2--POLA1 edge moved POLA1 from rank 1 to 23.
+Removing the direct MAP2K1--TOR1AIP1 edge moved TOR1AIP1 from rank 2 to 46.
+% Source: results/tables/genetrank_candidate_summary.tsv, candidate_pool_stability.tsv, genetrank_edge_stress.tsv
+
+Of the 100 candidates, 6 appeared in the published endpoint persister marker list~\cite{li2026clonal}.
+The top ten by baseline expression statistic recovered 3, and the Genetrank top ten recovered 0.
+The endpoint signature describes a different expression contrast from the D0 fate analysis.
+Functional perturbation data from an independent model would be needed to evaluate predictive performance.
+% Source: data/processed/endpoint_persister_markers.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/figure5_genetrank_diagnostics.png}
+\caption{\textbf{Checks on Genetrank priorities.}
+A compares the actual top-ten lists after changing the candidate pool.
+B compares ranks with and without zero-restart normalization.
+C shows the log hit ratio for each direction and drug target in selected examples.
+D compares ranks at two HIPPIE confidence cutoffs on the shared candidate set.
+E removes the indicated edge in each example and keeps all 100 candidates.
+F counts how many same-study endpoint expression markers each method recovers as the shortlist grows.
+Shading is the pointwise central 95\% range for uniform random draws from the pool.}
+\label{fig:diagnostics}
+\end{figure}
+
+\section*{AI Use}
+
+We used Claude (Anthropic) in two parts of this project.
+In the project code, it helped us write the visualization scripts that draw the figures in this report.
+In the report, we used it to correct grammar.
+
+\section*{Project Code}
+
+The code for this project is available on GitHub at \url{https://github.com/yifanyang993/BME603_Final_Project}.
 
 %\begin{credits}
 %\subsubsection{\ackname} A bold run-in heading in small font size at the end of the paper is
@@ -129,11 +331,31 @@ Because highly connected proteins receive high PPR scores from almost any starti
 % \bibliographystyle{splncs04}
 % \bibliography{mybibliography}
 %
-\newpage
-\begin{thebibliography}{8}
+\clearpage
+\begin{thebibliography}{10}
+\bibitem{cohen2019mapk}
+Cohen, J.V., Sullivan, R.J.: Developments in the space of new MAPK pathway inhibitors for BRAF-mutant melanoma.
+Clinical Cancer Research \textbf{25}(19), 5735--5742 (2019). \doi{10.1158/1078-0432.CCR-18-0836}
+
+\bibitem{ottaviano2021braf}
+Ottaviano, M., et al.: BRAF gene and melanoma: back to the future.
+International Journal of Molecular Sciences \textbf{22}(7), 3474 (2021). \doi{10.3390/ijms22073474}
+
+\bibitem{fang2026mapk}
+Fang, X., Wang, S., Fu, S.: Dissecting the MAPK signaling landscape in malignant melanoma: from BRAF and NRAS mutations to precision combination therapies.
+Frontiers in Cell and Developmental Biology \textbf{13}, 1723066 (2026). \doi{10.3389/fcell.2025.1723066}
+
+\bibitem{ismail2022longterm}
+Ismail, R.K., et al.: Long-term survival of patients with advanced melanoma treated with BRAF-MEK inhibitors.
+Melanoma Research \textbf{32}(6), 460--468 (2022). \doi{10.1097/CMR.0000000000000832}
+
 \bibitem{li2026clonal}
 Li, H., et al.: Clonal dynamics shaped by diverse drug-tolerant persister states in melanoma resistance.
 Molecular Cancer \textbf{25}, 127 (2026). \doi{10.1186/s12943-026-02622-9}
+
+\bibitem{schaefer2012hippie}
+Schaefer, M.H., Fontaine, J.-F., Vinayagam, A., Porras, P., Wanker, E.E., Andrade-Navarro, M.A.: HIPPIE: integrating protein interaction networks with experiment based quality scores.
+PLoS ONE \textbf{7}(2), e31826 (2012). \doi{10.1371/journal.pone.0031826}
 
 \bibitem{alanis2017hippie}
 Alanis-Lobato, G., Andrade-Navarro, M.A., Schaefer, M.H.: HIPPIE v2.0: enhancing meaningfulness and reliability of protein--protein interaction networks.

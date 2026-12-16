@@ -11,6 +11,23 @@ BRAF/MEK inhibitors such as dabrafenib and trametinib shrink many melanomas at f
 
 For the analysis pipeline and the results, see the presentation: [603 Presentation.pdf](603%20Presentation.pdf).
 
+## Setup and reproduction
+
+Requires Python 3.12 and R 4.4. From the repository root:
+
+```sh
+# Setup
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+Rscript -e 'install.packages(c("SeuratObject", "Matrix"), repos = "https://cloud.r-project.org")'
+
+# Reproduce all results
+bash src/run_analysis.sh
+```
+
+The script downloads the input data (1.10 GB), runs the full analysis, and writes the tables and figures to `results/`.
+
 ## Reference
 
 1. Li, H., et al. Clonal dynamics shaped by diverse drug-tolerant persister states in melanoma resistance. *Molecular Cancer* 25, 127 (2026). https://doi.org/10.1186/s12943-026-02622-9
