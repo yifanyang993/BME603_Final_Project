@@ -6,12 +6,20 @@ University of Wisconsin–Madison · BME 603 Final Project · Fall 2026
 ## Introduction
 Melanoma is a skin cancer arising from melanocytes, cells that give skin its pigmentation. BRAF and MEK are key proteins in the MAPK pathway that regulate cell growth and signaling. In over 50 percent of melanoma cases, BRAF is often mutated. MEK is not as frequently mutated but is overactive because BRAF signals it. Advanced stage melanoma cases are often treated with combination BRAF and MEK inhibitors. While 5 year prognoses are often favorable, melanoma recurrences may occur and are more likely for advanced cases.
 
-When a melanoma recurs after BRAF and MEK inhibition, a gene that is abundant in the surviving tumor could have been active before treatment or could have changed during therapy. Lineage tracing helps separate these possibilities. Li and colleagues tagged melanoma cells with heritable barcodes and followed their descendants during treatment with dabrafenib and trametinib. Cells sampled before treatment could therefore be grouped by what later happened to their clone. We used those measurements to ask whether the clones that persisted already differed in expression from the clones that declined. [Li et al., 2026](https://doi.org/10.1186/s12943-026-02622-9)
+Melanoma tumors often contain a heterogeneity of cell types that have varying responses/sensitiviies to its treatment. This heterogeneity can introduce challenges for effectively treating the melanoma cancer.When a melanoma recurs after BRAF and MEK inhibition, a gene that is abundant in the surviving tumor could have been active before treatment or could have changed during therapy. Lineage tracing helps separate these possibilities. Li and colleagues tagged melanoma cells with heritable barcodes and followed their descendants during treatment with dabrafenib and trametinib. Cells sampled before treatment could therefore be grouped by what later happened to their clone. We used those measurements to ask whether the clones that persisted already differed in expression from the clones that declined. [Li et al., 2026](https://doi.org/10.1186/s12943-026-02622-9) 
 
-A baseline expression difference tells us little on its own about how a gene relates to the proteins the drugs inhibit. A protein interaction network offers a second line of evidence. Starting a walk at BRAF, MAP2K1 (MEK1), and MAP2K2 (MEK2) lets us ask which candidates are easiest to reach from those targets. A highly connected protein, however, may be easy to reach from almost anywhere. We therefore asked three questions. 
+A baseline expression difference tells us little on its own about how a gene relates to the proteins the drugs inhibit. A protein-protein interaction (PPI) network offers a second line of evidence. Schaefer et.al developed HIPPIE, a human PPI database that displays interactions from various sources and assigns weights of confidence scores. From this framework, connections between candidate genes and signaling pathways are mapped. This allows researchers to focus on high-confidence gene : pathway interactions with greater precision. Moreover, this framework is directly applicable to visualizing how differentially expressed genes connect to BRAF/MEK1/MEK2.
+
+![Fig. 1 - PPI Mapping of Candidate Genes to BRAF/MEK1/MEK2 proteins in the MAPK pathway(note this is not the final PPI: still iterating it)](image.png)
+
+
+Starting a walk at BRAF, MAP2K1 (MEK1), and MAP2K2 (MEK2) lets us ask which candidates are easiest to reach from those targets. A highly connected protein, however, may be easy to reach from almost anywhere. We therefore asked three questions. 
 - Which genes showed a pretreatment difference between clonal fates? 
 - Which stayed near the top when we changed the walk? 
 - Which scored unusually highly when the walk started at the actual drug targets?
+
+
+
 
 ## Method
 

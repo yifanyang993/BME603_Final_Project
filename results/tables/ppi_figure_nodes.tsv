@@ -1,0 +1,107 @@
+gene	role	ppr_rank	expression_delta
+AKT1	Connector		
+ANAPC1	Connector		
+ARMCX3	Connector		
+ARMCX5	Connector		
+AURKA	Connector		
+BMI1	Connector		
+BRAF	Drug target		
+CAD	Connector		
+CAMSAP3	Connector		
+CBX3	Connector		
+CD9	Connector		
+CDC16	Candidate	6.0	-0.1105966475035721
+CDC37	Connector		
+COPS5	Connector		
+DDX18	Connector		
+DYRK1A	Connector		
+EIF2A	Connector		
+EIF2S1	Connector		
+ERF	Connector		
+FBL	Connector		
+FBXW7	Connector		
+FKBP5	Connector		
+GNL3	Connector		
+H1-0	Connector		
+HAUS6	Connector		
+HDLBP	Connector		
+HMGA1	Connector		
+HNRNPDL	Connector		
+HNRNPF	Candidate	9.0	-0.1281774476361196
+HRAS	Connector		
+HSCB	Connector		
+HSP90AA1	Connector		
+HSP90AA4P	Connector		
+HSP90AA5P	Connector		
+HSP90AB1	Connector		
+HSP90AB4P	Connector		
+HSPA1A	Connector		
+HSPA1B	Connector		
+HSPA4	Connector		
+HSPA5	Connector		
+HSPA8	Connector		
+HSPA9	Connector		
+HSPB1	Connector		
+IGF1R	Connector		
+ITGA3	Connector		
+ITGB1	Candidate	7.0	-0.0929595781708767
+KCNC4	Connector		
+KIFBP	Connector		
+KRAS	Connector		
+KRR1	Connector		
+LAMTOR2	Connector		
+MAP2K1	Drug target		
+MAP2K2	Drug target		
+MAP2K3	Connector		
+MAPK6	Connector		
+MAPT	Connector		
+MEN1	Connector		
+MEPCE	Connector		
+MYC	Connector		
+NAT10	Connector		
+NCAPG2	Connector		
+NOC2L	Connector		
+NOP2	Connector		
+NOP58	Connector		
+NPM1	Candidate	3.0	0.1543439314809396
+NPM3	Connector		
+NRAS	Connector		
+NUCLEOLIN	Connector		
+NUMA1	Connector		
+OSGEP	Connector		
+PANK4	Connector		
+PDZD8	Candidate	5.0	-0.0612277491497074
+POLA1	Candidate	2.0	0.0868913196030613
+POLE	Connector		
+PPP1CA	Connector		
+PRKN	Connector		
+PSMC4	Connector		
+PTGES3	Candidate	4.0	0.1454227602614132
+RANGAP1	Candidate	10.0	0.0782219513453733
+RICTOR	Connector		
+RPL29	Connector		
+RPL35A	Connector		
+RPS24	Candidate	8.0	-0.2320345235014098
+SACK1D	Connector		
+SACK1H	Connector		
+SERBP1	Connector		
+SMC1A	Connector		
+SMC3	Connector		
+SNW1	Connector		
+SRSF5	Connector		
+TERT	Connector		
+THOC2	Connector		
+TOR1AIP1	Candidate	1.0	-0.0920732178384467
+TPR	Connector		
+TTF2	Connector		
+TUBA1A	Connector		
+TUBA1C	Connector		
+TUBB3	Connector		
+TUBB4B	Connector		
+UTP3	Connector		
+VCP	Connector		
+XPO1	Connector		
+YWHAB	Connector		
+YWHAE	Connector		
+YWHAQ	Connector		
+YWHAZ	Connector		
