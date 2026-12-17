@@ -454,8 +454,6 @@ The heatmap shows how PPR rank changes with the seed set at $r = 0.30$.}
 \label{fig:ranks-supplementary}
 \end{figure}
 
-\clearpage
-
 \subsection*{B.3. Expression evidence and target proximity favored different candidates}
 
 Table~\ref{tab:candidates} shows why each type of evidence matters.
@@ -504,5 +502,19 @@ Black lines mark median correlations.
 In panel B each point is one candidate, and both axes use logarithmic scales.}
 \label{fig:stability-supplementary}
 \end{figure}
+
+\newpage
+
+\subsection*{B.4. Limitations}
+
+First, gene rankings are sensitive to parameter selection and the underlying PPI network.
+We found that changing the HIPPIE confidence cutoff from 0.72 to 0.73 resulted in a Spearman correlation of only 0.40 between rankings, and removing a single interaction between MAP2K2 and POLA1 reduced its rank from 1st to 23rd.
+This highlights the importance of carefully selecting network interactions.
+Second, highly connected proteins tend to receive higher PPR scores, as demonstrated by the strong correlation between weighted degree and PPR scores ($\rho = 0.948$).
+Therefore, a high ranking does not necessarily indicate a specific functional relationship with drug targets but may instead result from higher network connectivity.
+Additionally, the PPI network is static and undirected, which does not capture melanoma-specific interactions, signaling directionality, or dynamic changes during drug treatment.
+Our expression analysis was also limited to a single patient-derived melanoma model with an imbalanced number of persister and sensitive clones.
+Furthermore, although pretreatment and endpoint expression represent different biological states, network proximity alone cannot establish a causal role in drug tolerance.
+Future studies should test additional datasets to optimize parameter selection as well as perform experimental perturbations to validate the functional relevance of prioritized genes.
 
 \end{document}
