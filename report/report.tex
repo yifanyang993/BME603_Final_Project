@@ -32,6 +32,8 @@
 
 \newcommand{\qval}{\textit{q}}
 \newcommand{\vect}[1]{\mathbf{#1}}
+\setlength\textfloatsep{4mm}
+\setlength\intextsep{4mm}
 \pagestyle{plain}
 %
 \begin{document}
@@ -89,15 +91,7 @@ A protein-protein interaction (PPI) network offers a second line of evidence.
 Schaefer et al.\ developed HIPPIE, a human PPI database that displays interactions from various sources and assigns weights of confidence scores~\cite{schaefer2012hippie}.
 From this framework, connections between candidate genes and signaling pathways are mapped.
 This allows researchers to focus on high-confidence gene : pathway interactions with greater precision.
-Moreover, this framework is directly applicable to visualizing how differentially expressed genes connect to BRAF/MEK1/MEK2.
-
-% TODO: Fig. 1. The manuscript links to image.png, which is not in the repository,
-% and marks the figure as not final. Set the path and uncomment when it is ready.
-%\begin{figure}
-%\includegraphics[width=\textwidth]{image.png}
-%\caption{PPI Mapping of Candidate Genes to BRAF/MEK1/MEK2 proteins in the MAPK pathway.}
-%\label{fig:ppi}
-%\end{figure}
+Moreover, this framework is directly applicable to visualizing how differentially expressed genes connect to BRAF/MEK1/MEK2 (Fig.~\ref{fig:ppi}).
 
 Because having network interactions does not reveal which genes are functionally closer to drug targets, network propagation via Genetrank addresses this outcome.
 Prior work by Sales de Queiroz et al.\ builds on this framework by incorporating absorbing states into random walks, enabling target-related genes to be ranked based on how strongly signals propagate to them across the network~\cite{queiroz2022genetrank}.
@@ -155,6 +149,7 @@ We crossed the two walk rules with four restart probabilities ($r = 0.10$, $0.30
 At the reference setting (the three targets with $r = 0.30$), we also varied the confidence cutoff (0.63 or 0.73) and the candidate pool (50 or 200 genes) one at a time.
 Because highly connected proteins receive high PPR scores from almost any starting point, we tested whether each candidate's reference score was specific to the drug targets against 9,999 degree-matched random seed triplets, adjusting the one-sided empirical p-values across the 100 candidates by Benjamini--Hochberg (Appendix~\ref{app:seednull}).
 
+\clearpage
 \section{Results}
 \label{sec:results}
 
@@ -170,7 +165,7 @@ Individual clone values overlapped even for IL1RAPL1.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{../results/figures/figure1_clone_expression.png}
+\includegraphics[width=0.90\textwidth,height=0.28\textheight,keepaspectratio]{../results/figures/figure1_clone_expression.png}
 \caption{\textbf{Pretreatment expression and clone sampling.}
 A shows the size-stratified expression difference (persister minus sensitive) and $-\log_{10}$(BH \qval) for all tested features.
 The horizontal dashed line marks $\qval = 0.05$.
@@ -185,75 +180,8 @@ In D and G--I, points represent clones and horizontal bars mark medians.}
 \label{fig:expression}
 \end{figure}
 
-\subsection{Seed choice changed the shortlist more than the stopping rule}
-
-At fixed seeds and restart probability, PPR and first-hit ranks correlated at $\rho = 0.99934$--$0.99996$.
-The two rules shared all ten leading candidates in 14 of 16 comparisons and nine in the other two.
-Changing only the seeds reduced top-ten overlap to as few as 5 genes.
-Changing only the restart probability reduced it to 4.
-NPM1, PTGES3, and PDZD8 remained in the top ten under all 32 settings.
-Expanding the pool to 200 candidates barely changed the first-hit ordering of the original 100 at the reference settings ($\rho = 0.9997$).
-% Source: results/tables/pairwise_stability.tsv
-
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\textwidth]{../results/figures/figure2_candidate_ranks.png}
-\caption{\textbf{Sensitivity of the ten leading reference candidates.}
-Dots show reference PPR rank, and horizontal lines span each gene's best and worst rank across all settings.
-The heatmap shows how PPR rank changes with the seed set at $r = 0.30$.}
-\label{fig:ranks}
-\end{figure}
-
-\subsection{Expression evidence and target proximity favored different candidates}
-
-Table~\ref{tab:candidates} shows why each type of evidence matters.
-IL1RAPL1 led the expression screen but ranked 84th by reference PPR.
-RPS24 was the only reference top-ten gene that passed the expression screen, and its baseline expression was lower in persister clones.
-NPM1 ranked highly across every setting, yet its reference score was only 0.80 times the median obtained from matched random starts.
-Across all 100 candidates, reference PPR scores correlated strongly with weighted degree ($\rho = 0.948$).
-
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{Selected candidates under the three-target reference model.}
-$\Delta$ is the size-stratified difference in mean log-normalized expression, persister minus sensitive.
-Expression \qval\ tests association with fate.
-Seed \qval\ tests whether the reference PPR score is unusually high compared with matched random starts.}
-\label{tab:candidates}
-% Source: results/tables/candidate_summary.tsv, results/tables/degree_matched_control.tsv
-\setlength{\tabcolsep}{8pt}
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{lrrrrr}
-\hline
-Gene & Expression $\Delta$ & Expression \qval & PPR rank & First-hit rank & Seed \qval \\
-\hline
-IL1RAPL1 & $+0.334$ & 0.013 & 84 & 83 & 0.827 \\
-RPS24    & $-0.232$ & 0.030 & 8  & 8  & 0.827 \\
-NPM1     & $+0.154$ & 0.138 & 3  & 3  & 0.827 \\
-POLA1    & $+0.087$ & 0.186 & 2  & 2  & 0.010 \\
-TOR1AIP1 & $-0.092$ & 0.131 & 1  & 1  & 0.610 \\
-\hline
-\end{tabular}
-\end{table}
-
-POLA1 was the only candidate to pass the matched-seed test.
-Its reference PPR score was 18.9 times the random-start median ($\qval = 0.010$).
-Its rank nevertheless depended on the interaction evidence used to build the graph.
-Raising the confidence cutoff from 0.72 to 0.73 excluded its direct edge to MAP2K2.
-POLA1 moved from rank 2 of 100 to rank 14 of 92.
-TOR1AIP1 also lost a direct edge, to MAP2K1, and moved from first to rank 23.
-% Source: results/tables/sensitivity_rankings.tsv
-
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\textwidth]{../results/figures/figure3_stability_degree.png}
-\caption{\textbf{Rank agreement and network connectivity.}
-In panel A each point compares two settings that differ in a single factor.
-Black lines mark median correlations.
-In panel B each point is one candidate, and both axes use logarithmic scales.}
-\label{fig:stability}
-\end{figure}
-
 \subsection{Genetrank coverage grew as the restart sweep broadened}
+\vspace{-3pt}
 
 With $\tau = 3$ and a top-ten shortlist, extending the restart sweep from 0.80 down to 0.30 recovered 12 distinct candidates.
 Extending it down to zero recovered 16.
@@ -261,9 +189,11 @@ Taking the top 50 at each restart recovered 88 of the 100 candidates over the fu
 A plateau in the step curves marks restart settings that add no genes to the accumulated shortlist.
 % Source: results/tables/genetrank_saturation.tsv
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\textwidth]{../results/figures/figure4_genetrank_saturation.png}
+\vspace{\baselineskip}
+{\centering
+\includegraphics[width=0.922\textwidth,height=0.259\textheight,keepaspectratio]{../results/figures/figure4_genetrank_saturation.png}\par}
+\newpage
+\begin{figure}[!t]
 \caption{\textbf{Parameter sweep for Genetrank.}
 The candidate pool contains 100 genes and the score averages all three target contributions ($\tau = 3$).
 A and B show the fraction of distinct candidates accumulated from restart 0.80 down to the indicated cutoff and that fraction divided by $k$, respectively.
@@ -273,6 +203,7 @@ The dashed line marks the reference restart cutoff.}
 \label{fig:saturation}
 \end{figure}
 
+\vspace{-18pt}
 \subsection{Normalization and interaction evidence changed Genetrank priorities}
 
 The first three genes under reference Genetrank were POLA1, TOR1AIP1, PAK4.
@@ -292,7 +223,7 @@ Functional perturbation data from an independent model would be needed to evalua
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{../results/figures/figure5_genetrank_diagnostics.png}
+\includegraphics[width=0.88\textwidth,height=0.32\textheight,keepaspectratio]{../results/figures/figure5_genetrank_diagnostics.png}
 \caption{\textbf{Checks on Genetrank priorities.}
 A compares the actual top-ten lists after changing the candidate pool.
 B compares ranks with and without zero-restart normalization.
@@ -305,12 +236,15 @@ Shading is the pointwise central 95\% range for uniform random draws from the po
 \end{figure}
 
 \section*{AI Use}
+\vspace{-12pt}
 
-We used Claude (Anthropic) in two parts of this project.
+We used Claude in two parts of this project.
 In the project code, it helped us write the visualization scripts that draw the figures in this report.
 In the report, we used it to correct grammar.
 
+\vspace{-18pt}
 \section*{Project Code}
+\vspace{-12pt}
 
 The code for this project is available on GitHub at \url{https://github.com/yifanyang993/BME603_Final_Project}.
 
@@ -473,5 +407,102 @@ The one-sided empirical p-value was
   \label{eq:seedp}
 \end{equation}
 and was adjusted across the 100 candidates with the Benjamini--Hochberg procedure.
+
+% Number supplementary floats as Fig. S1, Table S1, ...
+\setcounter{figure}{0}
+\setcounter{table}{0}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\section*{B. Supplementary Results}
+\label{app:results}
+
+\subsection*{B.1. Protein interactions between the drug targets and leading candidates}
+
+Fig.~\ref{fig:ppi} shows the part of the HIPPIE graph that links the drug targets to the ten leading candidates.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{../results/figures/ppi_targets_candidates.png}
+\caption{\textbf{Interactions among the drug targets and leading candidates.}
+Orange squares mark the drug targets, blue circles mark the ten leading candidates in order of reference PPR rank, and gray diamonds mark selected bridge proteins.
+Lines show HIPPIE v2.4 interactions with confidence of at least 0.72.
+No leading candidate interacts directly with BRAF at this cutoff, so the graph shows one two-step path through a shared partner for each candidate that has one; CDC16 has none.
+Lines between candidates overlap in the right column and represent five interactions: NPM1 with ITGB1, PDZD8, and RPS24, and PDZD8 with RANGAP1 and RPS24.
+Other HIPPIE interactions of these proteins are not shown.}
+\label{fig:ppi}
+% Source: results/tables/ppi_figure_nodes.tsv, results/tables/ppi_figure_edges.tsv
+\end{figure}
+
+\clearpage
+
+\subsection*{B.2. Seed choice changed the shortlist more than the stopping rule}
+
+At fixed seeds and restart probability, PPR and first-hit ranks correlated at $\rho = 0.99934$--$0.99996$.
+The two rules shared all ten leading candidates in 14 of 16 comparisons and nine in the other two.
+Changing only the seeds reduced top-ten overlap to as few as 5 genes.
+Changing only the restart probability reduced it to 4.
+NPM1, PTGES3, and PDZD8 remained in the top ten under all 32 settings.
+Expanding the pool to 200 candidates barely changed the first-hit ordering of the original 100 at the reference settings ($\rho = 0.9997$).
+% Source: results/tables/pairwise_stability.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.72\textwidth,height=0.30\textheight,keepaspectratio]{../results/figures/figure2_candidate_ranks.png}
+\caption{\textbf{Sensitivity of the ten leading reference candidates.}
+Dots show reference PPR rank, and horizontal lines span each gene's best and worst rank across all settings.
+The heatmap shows how PPR rank changes with the seed set at $r = 0.30$.}
+\label{fig:ranks-supplementary}
+\end{figure}
+
+\clearpage
+
+\subsection*{B.3. Expression evidence and target proximity favored different candidates}
+
+Table~\ref{tab:candidates} shows why each type of evidence matters.
+IL1RAPL1 led the expression screen but ranked 84th by reference PPR.
+RPS24 was the only reference top-ten gene that passed the expression screen, and its baseline expression was lower in persister clones.
+NPM1 ranked highly across every setting, yet its reference score was only 0.80 times the median obtained from matched random starts.
+Across all 100 candidates, reference PPR scores correlated strongly with weighted degree ($\rho = 0.948$).
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Selected candidates under the three-target reference model.}
+$\Delta$ is the size-stratified difference in mean log-normalized expression, persister minus sensitive.
+Expression \qval\ tests association with fate.
+Seed \qval\ tests whether the reference PPR score is unusually high compared with matched random starts.}
+\label{tab:candidates}
+% Source: results/tables/candidate_summary.tsv, results/tables/degree_matched_control.tsv
+\setlength{\tabcolsep}{8pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lrrrrr}
+\hline
+Gene & Expression $\Delta$ & Expression \qval & PPR rank & First-hit rank & Seed \qval \\
+\hline
+IL1RAPL1 & $+0.334$ & 0.013 & 84 & 83 & 0.827 \\
+RPS24    & $-0.232$ & 0.030 & 8  & 8  & 0.827 \\
+NPM1     & $+0.154$ & 0.138 & 3  & 3  & 0.827 \\
+POLA1    & $+0.087$ & 0.186 & 2  & 2  & 0.010 \\
+TOR1AIP1 & $-0.092$ & 0.131 & 1  & 1  & 0.610 \\
+\hline
+\end{tabular}
+\end{table}
+
+POLA1 was the only candidate to pass the matched-seed test.
+Its reference PPR score was 18.9 times the random-start median ($\qval = 0.010$).
+Its rank nevertheless depended on the interaction evidence used to build the graph.
+Raising the confidence cutoff from 0.72 to 0.73 excluded its direct edge to MAP2K2.
+POLA1 moved from rank 2 of 100 to rank 14 of 92.
+TOR1AIP1 also lost a direct edge, to MAP2K1, and moved from first to rank 23.
+% Source: results/tables/sensitivity_rankings.tsv
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth,height=0.38\textheight,keepaspectratio]{../results/figures/figure3_stability_degree.png}
+\caption{\textbf{Rank agreement and network connectivity.}
+In panel A each point compares two settings that differ in a single factor.
+Black lines mark median correlations.
+In panel B each point is one candidate, and both axes use logarithmic scales.}
+\label{fig:stability-supplementary}
+\end{figure}
 
 \end{document}
